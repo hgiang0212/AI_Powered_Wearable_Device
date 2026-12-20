@@ -1,0 +1,894 @@
+\documentclass[12pt,a4paper,oneside,openany]{report}
+
+% =========================================================
+% AIris -- Báo cáo Bài tập lớn (HUST - Trường Điện - Điện tử)
+% Compiler: pdfLaTeX (Overleaf default)
+% =========================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage[a4paper,top=2.8cm,bottom=2.8cm,left=3.2cm,right=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array,multirow,longtable}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage[hidelinks,unicode,plainpages=false,pdfpagelabels]{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0.25em}
+\setlength{\headheight}{17pt}
+\renewcommand{\arraystretch}{1.25}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% Academic colour palette
+\definecolor{ThesisNavy}{RGB}{25,48,78}
+\definecolor{ThesisGrey}{RGB}{90,98,108}
+
+% Chapter and section hierarchy
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{ThesisNavy}}
+  {\filright\large\MakeUppercase{\chaptertitlename}\ \thechapter}
+  {0.8ex}
+  {\titlerule\vspace{1.2ex}\filright\Huge}
+  [\vspace{1ex}\titlerule]
+\titlespacing*{\chapter}{0pt}{-8pt}{28pt}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{ThesisNavy}}
+  {\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries}{\thesubsubsection}{0.8em}{}
+
+% Captions and tables
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  justification=centering,
+  singlelinecheck=true,
+  skip=8pt
+}
+\captionsetup[table]{position=above}
+\captionsetup[figure]{position=below}
+
+% Lists
+\setlist{topsep=4pt,itemsep=3pt,parsep=0pt,leftmargin=1.5em}
+
+% Running header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{ThesisGrey}{BÁO CÁO BÀI TẬP LỚN}}
+\fancyhead[R]{\small\textcolor{ThesisGrey}{\nouppercase{\leftmark}}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[C]{\small\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% Hyperref metadata
+\hypersetup{
+  pdftitle={AIris -- Hệ thống trợ lý thị giác thông minh hỗ trợ người khiếm thị},
+  pdfsubject={Báo cáo bài tập lớn về thị giác máy tính và hỗ trợ tiếp cận},
+  pdfauthor={Nguyễn Hữu Giang, Trần Đức Đạt, Nguyễn Quốc Việt, Hoàng Trần Hải Đăng}
+}
+
+\begin{document}
+
+% ==================== TRANG BÌA BÀI TẬP LỚN ====================
+\pagenumbering{Alph}
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+    {\large\bfseries ĐẠI HỌC BÁCH KHOA HÀ NỘI}\\[0.25cm]
+    {\large\bfseries TRƯỜNG ĐIỆN -- ĐIỆN TỬ}\\[0.15cm]
+    \rule{0.78\textwidth}{0.6pt}\\[1.4cm]
+
+    {\Large\bfseries BÁO CÁO BÀI TẬP LỚN}\\[1.6cm]
+
+    {\LARGE\bfseries\color{ThesisNavy}
+    HỆ THỐNG TRỢ LÝ THỊ GIÁC THÔNG MINH\\[0.2cm]
+    HỖ TRỢ NGƯỜI KHIẾM THỊ}\\[0.35cm]
+    {\Large\bfseries AIris}\\[0.45cm]
+    {\large
+    Hướng dẫn tìm kiếm vật thể chủ động và\\
+    mô tả khung cảnh theo yêu cầu bằng tiếng Việt}\\[1.6cm]
+
+    \begin{minipage}{0.94\textwidth}
+    \renewcommand{\arraystretch}{1.45}
+    \begin{tabularx}{\textwidth}{@{}p{4.8cm} X l@{}}
+      \textbf{Sinh viên thực hiện:} & Nguyễn Hữu Giang    & MSSV: 202414905 \\
+                                    & Trần Đức Đạt        & MSSV: 202414956 \\
+                                    & Nguyễn Quốc Việt    & MSSV: 202414958 \\
+                                    & Hoàng Trần Hải Đăng & MSSV: 202414999 \\[0.2cm]
+      \textbf{Lớp:}                 & \multicolumn{2}{l}{ET-E9 / K69} \\[0.1cm]
+      \textbf{Giảng viên hướng dẫn:} & \multicolumn{2}{l}{TS. Võ Lê Cường} \\
+    \end{tabularx}
+    \end{minipage}
+
+    \vfill
+    {\large HÀ NỘI, 2026}
+\end{center}
+\end{titlepage}
+
+% ==================== CÁC TRANG MỞ ĐẦU ====================
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\chapter*{Lời cam đoan}
+\addcontentsline{toc}{chapter}{Lời cam đoan}
+
+Nhóm sinh viên chúng em gồm: \textbf{Nguyễn Hữu Giang} (MSSV: 202414905), \textbf{Trần Đức Đạt} (MSSV: 202414956), \textbf{Nguyễn Quốc Việt} (MSSV: 202414958) và \textbf{Hoàng Trần Hải Đăng} (MSSV: 202414999), lớp \textbf{ET-E9 / K69}, Trường Điện -- Điện tử, Đại học Bách Khoa Hà Nội xin cam đoan toàn bộ nội dung trình bày trong báo cáo bài tập lớn với đề tài \textit{``Hệ thống trợ lý thị giác thông minh hỗ trợ người khiếm thị (AIris)''} là kết quả của quá trình nghiên cứu, thiết kế và triển khai nghiêm túc của nhóm dưới sự hướng dẫn của \textbf{TS. Võ Lê Cường}.
+
+Mọi tài liệu, công trình khoa học, mô hình học sâu và kho mã nguồn mở được tham khảo, kế thừa trong quá trình thực hiện bài tập lớn đều đã được trích dẫn đầy đủ và trung thực trong phần Tài liệu tham khảo. Các kết quả triển khai, kiểm thử và số liệu kỹ thuật được trình bày phản ánh trung thực phạm vi thực hiện của nhóm. Nhóm xin hoàn toàn chịu trách nhiệm trước giảng viên hướng dẫn và Nhà trường về tính trung thực của báo cáo này.
+
+\vspace{1.2cm}
+\begin{flushright}
+\textit{Hà Nội, ngày \hspace{0.7cm} tháng \hspace{0.7cm} năm 2026}\\[0.4cm]
+\textbf{Nhóm sinh viên thực hiện}\\[0.2cm]
+\textit{(Ký và ghi rõ họ tên)}\\[1.6cm]
+\textbf{Nguyễn Hữu Giang \quad -- \quad Trần Đức Đạt}\\
+\textbf{Nguyễn Quốc Việt \quad -- \quad Hoàng Trần Hải Đăng}
+\end{flushright}
+
+\chapter*{Lời cảm ơn}
+\addcontentsline{toc}{chapter}{Lời cảm ơn}
+
+Trong suốt quá trình học tập tại \textbf{Trường Điện -- Điện tử, Đại học Bách Khoa Hà Nội} cũng như thời gian thực hiện bài tập lớn với đề tài \textit{``Hệ thống trợ lý thị giác thông minh hỗ trợ người khiếm thị (AIris)''}, nhóm chúng em đã nhận được nhiều sự quan tâm, chỉ bảo và hỗ trợ quý báu.
+
+Trước hết, nhóm xin bày tỏ lòng biết ơn sâu sắc tới \textbf{TS. Võ Lê Cường} --- giảng viên hướng dẫn trực tiếp của đề tài. Thầy đã tận tình định hướng nghiên cứu, đưa ra nhiều góp ý chuyên môn sâu sắc về kiến trúc hệ thống, thuật toán xử lý và phương pháp trình bày báo cáo, đồng thời luôn động viên, tạo điều kiện thuận lợi để nhóm hoàn thành tốt bài tập lớn này.
+
+Nhóm cũng xin gửi lời cảm ơn chân thành tới các thầy cô giáo trong \textbf{Trường Điện -- Điện tử, Đại học Bách Khoa Hà Nội} đã truyền đạt cho chúng em những kiến thức nền tảng vững chắc và tư duy kỹ thuật hệ thống trong suốt quá trình học tập, làm cơ sở quan trọng để nhóm áp dụng vào việc xây dựng sản phẩm thực tế.
+
+Cuối cùng, chúng em xin cảm ơn gia đình, bạn bè lớp \textbf{ET-E9 / K69} và toàn thể các thành viên trong nhóm đã luôn đồng hành, chia sẻ và hỗ trợ lẫn nhau trong suốt quá trình thiết kế, kiểm thử và hoàn thiện báo cáo.
+
+Mặc dù nhóm đã hết sức cố gắng, nhưng do hạn chế về thời gian và kinh nghiệm thực tế, báo cáo bài tập lớn khó tránh khỏi những thiếu sót nhất định. Nhóm rất mong nhận được những ý kiến đóng góp quý báu từ thầy và các bạn để có thể tiếp tục hoàn thiện hệ thống tốt hơn trong tương lai.
+
+Xin chân thành cảm ơn!
+
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+
+Bài tập lớn này trình bày thiết kế kiến trúc, cơ sở lý thuyết các mô hình trí tuệ nhân tạo, cơ chế hoạt động, hệ thống công thức toán học và kết quả triển khai của hệ thống trợ lý thị giác \textbf{AIris} dành cho người khiếm thị. Khác với các công cụ mô tả thụ động truyền thống, AIris kết hợp hai chức năng cốt lõi: (1) \textbf{Hướng dẫn tìm đồ chủ động (Activity Guide)} theo vòng phản hồi kín thời gian thực bằng cách kết hợp nhận diện -- theo dõi vật thể (YOLO26s + BoT-SORT) với theo dõi 21 khớp bàn tay (MediaPipe Hands) và ước lượng độ sâu đơn camera; và (2) \textbf{Mô tả khung cảnh theo yêu cầu trên 1 khung hình (On-Demand Scene Description)} kết hợp YOLO26s, mô hình mô tả ảnh BLIP và mô hình ngôn ngữ lớn Groq LLM để tạo câu mô tả tiếng Việt ngắn gọn, tự nhiên trong khoảng 1--3 giây.
+
+Phiên bản triển khai hiện tại đã được tinh gọn bằng cách lược bỏ các khối phát hiện té ngã, chấm điểm rủi ro và gửi email cảnh báo, đồng thời chuyển toàn bộ giao tiếp nghe -- nói sang \textbf{tiếng Việt} (nhận diện lệnh \texttt{vi-VN} và giọng đọc tiếng Việt 2 tầng). Hệ thống chạy ổn định ngay trên webcam tích hợp của máy tính xách tay và giữ sẵn khả năng kết nối không dây với mô-đun phần cứng đeo \textbf{AI-Thinker ESP32-CAM (OV2640)}.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+% ==================== DANH MUC KY HIEU TOAN HOC ====================
+\chapter*{Danh mục ký hiệu toán học sử dụng}
+\addcontentsline{toc}{chapter}{Danh mục ký hiệu toán học sử dụng}
+
+Để thuận tiện cho việc theo dõi các biểu thức trong cơ sở lý thuyết mô hình AI và các thuật toán dẫn hướng -- mô tả khung cảnh, các ký hiệu toán học chính sử dụng trong báo cáo được hệ thống hóa trong bảng dưới đây.
+
+{\small
+\renewcommand{\arraystretch}{1.22}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{8.7cm} >{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+\textcolor{ThesisNavy}{\textbf{Ký hiệu}} &
+\textcolor{ThesisNavy}{\textbf{Ý nghĩa}} &
+\textcolor{ThesisNavy}{\textbf{Đơn vị / Miền}} \\
+\midrule
+\endfirsthead
+\toprule
+\textcolor{ThesisNavy}{\textbf{Ký hiệu}} &
+\textcolor{ThesisNavy}{\textbf{Ý nghĩa}} &
+\textcolor{ThesisNavy}{\textbf{Đơn vị / Miền}} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\textit{(Xem tiếp trang sau)}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+$W,\; H$ & Chiều rộng và chiều cao khung hình ảnh đầu vào (mặc định $640 \times 480$). & pixel ($\mathbb{Z}^+$) \\
+$I$ & Khung hình ảnh màu RGB đầu vào kích thước $H \times W \times 3$. & $\mathbb{R}^{H\times W\times 3}$ \\
+$B_o,\; B_h$ & Hộp bao (bounding box) của vật thể mục tiêu và của bàn tay, dạng $[x_1, y_1, x_2, y_2]$. & pixel \\
+$(x_i, y_i, z_i)$ & Tọa độ khớp bàn tay thứ $i$ ($i=1,\dots,21$) từ MediaPipe Hands; $(x_i, y_i)$ chuẩn hóa theo khung hình, $z_i$ là độ sâu tương đối so với cổ tay. & $x_i, y_i \in [0,1]$, $z_i \in \mathbb{R}$ \\
+$C(B) = (c_x, c_y)$ & Tọa độ tâm hình học của hộp bao $B$; ký hiệu $(c_{ox}, c_{oy})$ cho vật và $(c_{hx}, c_{hy})$ cho bàn tay. & pixel \\
+$A(B),\; A_o,\; A_h$ & Diện tích hộp bao $B$, hộp vật thể $B_o$ và hộp bàn tay $B_h$. & $\text{pixel}^2$ \\
+$A_{\text{rel}}$ & Diện tích tương đối của vật thể so với toàn khung hình: $A_o / (W\cdot H)$. & $[0, 1]$ \\
+$\Delta x,\; \Delta y$ & Thành phần ngang và dọc của vector dịch chuyển từ tâm bàn tay tới tâm vật thể. & pixel \\
+$d,\; d_{\text{rel}}$ & Khoảng cách Euclid 2D giữa tâm bàn tay và tâm vật ($d$), và khoảng cách chuẩn hóa theo bề rộng ảnh ($d/W$). & pixel / vô thứ nguyên \\
+$d_{\text{last}}$ & Khoảng cách Euclid từ tâm bàn tay hiện tại tới vị trí cuối cùng của vật trước khi bị che khuất. & pixel \\
+$R_{\text{depth}}$ & Tỷ số độ sâu ước lượng đơn camera bằng tỷ lệ diện tích hộp vật trên hộp bàn tay ($A_o / A_h$). & $\mathbb{R}^+$ \\
+$A_{\text{inter}}$ & Diện tích phần giao nhau giữa hộp bao bàn tay $B_h$ và hộp bao vật thể $B_o$. & $\text{pixel}^2$ \\
+$\text{IoU}(B_h, B_o)$ & Chỉ số giao trên hợp (Intersection over Union) giữa hai hộp bao $B_h$ và $B_o$. & $[0, 1]$ \\
+$\text{OverlapRatio}$ & Tỷ lệ diện tích vật thể bị hộp bàn tay bao phủ: $A_{\text{inter}} / A_o$. & $[0, 1]$ \\
+$s$ & Hệ số siết cổng độ sâu thích nghi ($s=1.0$ mặc định; $s=0.7$ khi người dùng báo chưa đúng lần 1). & $(0, 1]$ \\
+$\text{conf}$ & Ngưỡng độ tin cậy tối thiểu để chấp nhận một phát hiện từ YOLO26s. & $[0, 1]$ \\
+$\mathcal{L}_{\text{det}}, \mathcal{L}_{\text{CIoU}}$ & Hàm mất mát phát hiện vật thể tổng hợp và hàm mất mát hồi quy hộp bao Complete-IoU. & $\mathbb{R}_{\ge 0}$ \\
+$\mathbf{x}_k,\; \mathbf{P}_k$ & Vector trạng thái 8 chiều và ma trận hiệp phương sai sai số của bộ lọc Kalman ở khung hình $k$. & $\mathbb{R}^8,\; \mathbb{R}^{8\times 8}$ \\
+$\mathbf{F}, \mathbf{H}, \mathbf{Q}, \mathbf{R}$ & Ma trận chuyển trạng thái, ma trận quan sát, hiệp phương sai nhiễu quá trình và nhiễu đo lường. & Ma trận thực \\
+$\mathbf{K}_k,\; \mathbf{z}_k$ & Ma trận độ lợi Kalman (Kalman gain) và vector đo lường hộp bao từ detector ở bước $k$. & $\mathbb{R}^{8\times 4},\; \mathbb{R}^4$ \\
+$\mathbf{M}_{k-1}^{k}$ & Ma trận biến đổi Affine $2\times 3$ dùng để bù chuyển động camera (CMC) giữa khung $k-1$ và $k$. & $\mathbb{R}^{2\times 3}$ \\
+$p_{\text{hand}},\; h_{\text{side}}$ & Xác suất hiện diện bàn tay và nhãn phân loại tay trái/phải của MediaPipe Hands. & $[0,1]$, nhị phân \\
+$V = \text{ViT}(I)$ & Chuỗi vector đặc trưng thị giác trích xuất từ ảnh $I$ qua bộ mã hóa Vision Transformer. & $\mathbb{R}^{(N+1)\times d}$ \\
+$\mathbf{Q}, \mathbf{K}, \mathbf{V}, d_k$ & Các ma trận truy vấn (Query), khóa (Key), giá trị (Value) và số chiều khóa trong cơ chế Attention. & Ma trận thực, $\mathbb{Z}^+$ \\
+$w_t,\; w_{<t},\; L$ & Token ngôn ngữ thứ $t$, chuỗi các token trước $t$ và độ dài tối đa câu mô tả BLIP ($L \le 50$). & Tập từ vựng, $\mathbb{Z}^+$ \\
+$z_{t,j},\; \tau,\; \mathcal{V}$ & Giá trị logit của từ $v_j$ ở bước $t$, tham số nhiệt độ softmax ($\tau = 0.3$) và tập từ vựng LLM. & $\mathbb{R}$, $\mathbb{R}^+$, tập hữu hạn \\
+$O_{\text{vi}}$ & Chuỗi mô tả danh sách đồ vật tiếng Việt kèm vị trí ngang trích xuất từ YOLO26s. & Chuỗi văn bản \\
+$\lor,\; \land$ & Phép toán logic HOẶC (OR) và VÀ (AND) trong các điều kiện quyết định chạm vật. & Boolean \\
+\end{longtable}
+}
+
+\cleardoublepage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ==================== CHUONG 1 ====================
+\chapter{Giới thiệu Tổng quan và Mục tiêu Hệ thống}
+
+\section{Bối cảnh bài toán}
+Người khiếm thị và suy giảm thị lực gặp nhiều khó khăn trong hai tác vụ sinh hoạt hằng ngày cơ bản: (i) xác định chính xác vị trí và đưa tay chạm tới một đồ vật cụ thể trong không gian gần (chai nước, điện thoại, cốc, sách...), và (ii) nắm bắt nhanh khung cảnh, đồ vật và hoạt động đang diễn ra trước mặt. Các giải pháp thương mại chuyên dụng thường có chi phí rất cao (hàng nghìn USD), trong khi các ứng dụng điện thoại miễn phí chủ yếu dừng ở mức mô tả thụ động mà thiếu cơ chế dẫn hướng bàn tay theo thời gian thực~\cite{airis_repo}.
+
+\section{Mục tiêu và phạm vi phiên bản triển khai}
+Hệ thống \textbf{AIris} trong phiên bản triển khai này tập trung vào các mục tiêu kỹ thuật sau:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Dẫn hướng tìm đồ chủ động theo thời gian thực:} Sử dụng duy nhất một camera 2D thông thường, dẫn đường bàn tay người dùng theo 3 chiều (trái/phải, lên/xuống, gần/xa) cho tới khi chạm đúng đồ vật và xác nhận hoàn thành.
+    \item \textbf{Mô tả khung cảnh nhanh theo yêu cầu:} Thay vì phân tích liên tục nhiều khung hình gây trễ và nhiễu âm thanh, hệ thống chỉ chụp và phân tích đúng 1 khung hình khi người dùng yêu cầu, kết hợp cả ngữ cảnh tổng quát (BLIP) lẫn danh sách đồ vật kèm vị trí (YOLO26s).
+    \item \textbf{Điều khiển hoàn toàn bằng giọng nói tiếng Việt:} Hỗ trợ nhận diện lệnh nói tiếng Việt (\texttt{vi-VN}) và đọc phản hồi tiếng Việt tự nhiên, giúp người khiếm thị sử dụng rảnh tay không cần nhìn màn hình.
+    \item \textbf{Tinh gọn kiến trúc:} Lược bỏ hoàn toàn các khối \textit{phát hiện té ngã}, \textit{chấm điểm rủi ro} và \textit{gửi email cảnh báo} khỏi phiên bản gốc để giảm tải xử lý; triển khai và kiểm thử ổn định trên webcam laptop trước khi chuyển sang ESP32-CAM.
+\end{enumerate}
+
+% ==================== CHUONG 2 ====================
+\chapter{Kiến trúc Tổng thể và Sơ đồ Khối Hệ thống}
+
+\section{Triết lý thiết kế kiến trúc}
+AIris áp dụng mô hình \textbf{Thu nhận nhẹ -- Xử lý cục bộ} (\textit{Thin Capture -- Local Processing}): thiết bị đầu cuối chỉ thu hình ảnh và âm thanh, còn toàn bộ các mô hình thị giác máy tính (YOLO26s, MediaPipe Hands, BLIP) được thực thi cục bộ trên máy tính cá nhân. Cách tổ chức này mang lại ba lợi ích chính: độ trễ thấp, bảo vệ quyền riêng tư hình ảnh trong mạng nội bộ và giảm tối đa chi phí phần cứng đeo.
+
+\section{Sơ đồ khối tổng thể 4 khối}
+Toàn bộ hệ thống được tổ chức thành 4 khối chức năng chính như minh họa ở Hình~\ref{fig:overall_block}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{nhung_archi.png}
+    \caption{Sơ đồ khối tổng thể hệ thống trợ lý thị giác AIris (4 khối chức năng chính).}
+    \label{fig:overall_block}
+\end{figure}
+
+Vai trò của từng khối được tóm tắt trong Bảng~\ref{tab:four_blocks}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\caption{Chức năng của 4 khối chính trong hệ thống AIris}
+\label{tab:four_blocks}
+\begin{tabularx}{\textwidth}{@{}
+    >{\bfseries\raggedright\arraybackslash}p{3.6cm}
+    >{\raggedright\arraybackslash\hsize=0.88\hsize}X
+    >{\raggedright\arraybackslash\hsize=1.12\hsize}X @{}}
+\toprule
+\textcolor{ThesisNavy}{\textbf{Khối chức năng}} &
+\textcolor{ThesisNavy}{\textbf{Thành phần chính}} &
+\textcolor{ThesisNavy}{\textbf{Nhiệm vụ trong hệ thống}} \\
+\midrule
+1. Thiết bị Thu -- Phát &
+Webcam laptop (mặc định), ESP32-CAM WiFi (tùy chọn), Micro, Loa / Tai nghe Bluetooth &
+Thu nhận luồng ảnh góc nhìn trước mặt ($640\times 480$ BGR hoặc MJPEG), thu lệnh nói tiếng Việt và phát âm thanh chỉ dẫn. \\
+\addlinespace[4pt]
+2. Giao tiếp Người dùng \& Giọng nói &
+Giao diện web điều khiển, Bộ nhận diện giọng nói (\texttt{vi-VN}), Bộ đọc giọng nói (TTS) &
+Cho phép thao tác bằng nút bấm hoặc rảnh tay hoàn toàn bằng giọng nói; hiển thị khung hình, kết quả và tự động đọc phản hồi tiếng Việt. \\
+\addlinespace[4pt]
+3. Khối Xử lý Trung tâm (Backend) &
+FastAPI Server: Quản lý Camera, Dẫn hướng Tìm đồ, Mô tả Khung cảnh, Xử lý Âm thanh &
+Điều phối đọc ảnh ổn định chống xung đột, chạy thuật toán hình học 2D/3D, điều phối mô hình AI và cung cấp giọng đọc dự phòng \texttt{gTTS}. \\
+\addlinespace[4pt]
+4. Khối Mô hình AI \& Lưu trữ &
+YOLO26s + BoT-SORT, MediaPipe Hands, BLIP-large, Groq LLM (tùy chọn), tệp JSON &
+Thực thi nhận diện vật thể, theo dõi 21 khớp tay, mô tả ngữ cảnh ảnh, tổng hợp tiếng Việt tự nhiên và lưu lịch sử mô tả. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kiến trúc luồng xử lý chi tiết của hai chức năng lõi}
+Thay vì ghép chung vào một sơ đồ duy nhất, kiến trúc xử lý bên trong hai chế độ hoạt động lõi của AIris được phân tích riêng biệt thành hai đường ống chuyên biệt: đường ống \textbf{phân nhánh -- hội tụ thời gian thực} cho \textit{Hướng dẫn tìm đồ (Activity Guide)} và đường ống \textbf{tuần tự theo yêu cầu trên 1 khung hình} cho \textit{Mô tả khung cảnh (Scene Description)}.
+
+\subsection{Kiến trúc luồng xử lý chức năng Hướng dẫn tìm đồ (Activity Guide)}
+Hình~\ref{fig:ag_archi} minh họa sơ đồ khối luồng dữ liệu của chức năng Hướng dẫn tìm đồ. Đường ống có cấu trúc 5 giai đoạn theo mô hình phân nhánh -- hội tụ (\textit{fork--join}), vận hành lặp liên tục theo thời gian thực ở tốc độ khoảng $10\text{ FPS}$ ($100\text{ ms}$/khung hình).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{active_guide_archi.png}
+    \caption{Sơ đồ kiến trúc luồng xử lý chức năng Hướng dẫn tìm đồ (Activity Guide).}
+    \label{fig:ag_archi}
+\end{figure}
+
+Chi tiết chức năng và luồng dữ liệu qua từng khối trong Hình~\ref{fig:ag_archi} như sau:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Khối \texttt{Video Frame} (Thu nhận khung hình video):} Tiếp nhận từng khung hình màu BGR kích thước $W \times H$ (mặc định $640 \times 480$) từ camera (webcam laptop qua DirectShow hoặc luồng MJPEG của ESP32-CAM). Từ đây, khung hình được phân nhánh đồng thời tới hai khối thị giác máy tính độc lập để cùng trích xuất thông tin không gian trên một thời điểm duy nhất.
+    \item \textbf{Nhánh trên -- Khối \texttt{YOLO26s (Object Detect)}:} Thực thi mô hình phát hiện vật thể YOLO26s kết hợp bộ theo dõi BoT-SORT trên khung hình đầu vào nhằm nhận diện đối tượng mục tiêu thuộc 80 lớp COCO (ngưỡng $\text{conf} \ge 0.5$), giữ ổn định mã định danh vật thể qua các khung hình và xuất ra tọa độ hộp bao vật thể $B_o = [x_{o1}, y_{o1}, x_{o2}, y_{o2}]$.
+    \item \textbf{Nhánh dưới -- Khối \texttt{MediaPipe (Hand Track)}:} Hoạt động song song trên cùng khung hình để phát hiện lòng bàn tay và ước lượng 21 điểm mốc khớp bàn tay chuẩn hóa $(x_i, y_i)$. Từ 21 điểm mốc này, khối dựng nên hộp bao bàn tay $B_h$ (khi phát hiện 2 bàn tay, hệ thống tự động chọn bàn tay gần vật thể mục tiêu hơn).
+    \item \textbf{Khối hội tụ \texttt{Vector \& Depth Calculation} (Tính toán vector dẫn hướng và độ sâu):} Hợp nhất đồng thời hai hộp bao $B_o$ và $B_h$ từ hai nhánh trên để thực hiện các phép toán hình học thời gian thực: tính tọa độ tâm $(c_{ox}, c_{oy})$ và $(c_{hx}, c_{hy})$, vector dịch chuyển 2D $(\Delta x, \Delta y)$, khoảng cách Euclid $d$, lọc vùng chết $5\%$, ước lượng tỷ số độ sâu đơn camera $R_{\text{depth}} = A_o / A_h$, và đánh giá các tiêu chí chạm vật ($\text{IoU}$, $\text{OverlapRatio}$ và dự phòng che khuất).
+    \item \textbf{Khối \texttt{Direction Generation} (Sinh câu chỉ dẫn điều hướng):} Chuyển đổi kết quả hình học 3 chiều (trái/phải, lên/xuống, gần/xa -- có tính tới cờ đảo gương camera) thành câu hướng dẫn tiếng Việt tự nhiên hoặc câu hỏi xác nhận đã chạm vật. Khối này áp dụng cơ chế điều tiết nhịp đọc $3\text{ giây}$/lần để người dùng có đủ thời gian dịch chuyển tay mà không bị dồn dập thông tin.
+    \item \textbf{Khối \texttt{Audio} (Phát âm thanh phản hồi):} Tổng hợp câu chỉ dẫn từ văn bản sang giọng nói tiếng Việt qua cơ chế TTS 2 tầng (trình duyệt \texttt{vi-VN} ưu tiên, máy chủ \texttt{gTTS} dự phòng) và phát trực tiếp qua loa hoặc tai nghe Bluetooth cho người khiếm thị.
+\end{enumerate}
+
+\subsection{Kiến trúc luồng xử lý chức năng Mô tả khung cảnh (Scene Description)}
+Hình~\ref{fig:sd_archi} trình bày sơ đồ kiến trúc đường ống xử lý của chế độ Mô tả khung cảnh theo yêu cầu trên 1 khung hình. Khác với vòng lặp liên tục của Activity Guide, đường ống này có cấu trúc tuyến tính 5 giai đoạn và chỉ được kích hoạt khi có yêu cầu tường minh từ người dùng, giúp tiết kiệm tài nguyên tính toán và giữ độ trễ ở mức $1\text{--}3\text{ giây}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{scene_des_archi.png}
+    \caption{Sơ đồ kiến trúc luồng xử lý chức năng Mô tả khung cảnh 1 khung hình theo yêu cầu (Scene Description).}
+    \label{fig:sd_archi}
+\end{figure}
+
+Chi tiết vai trò và trao đổi dữ liệu giữa các khối trong Hình~\ref{fig:sd_archi} gồm:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Khối \texttt{User voice} (Kích hoạt bằng giọng nói người dùng):} Tiếp nhận câu lệnh kích hoạt tiếng Việt từ người dùng (ví dụ: \textit{``mô tả cảnh này''}, \textit{``trước mặt có gì''}) thông qua Web Speech API (\texttt{vi-VN}) ở chế độ rảnh tay, hoặc thao tác bấm nút trực tiếp trên giao diện. Khi chưa có lệnh, hệ thống chỉ duy trì luồng xem trước nhẹ mà không chạy mô hình mô tả ảnh.
+    \item \textbf{Khối \texttt{Capture 1 frame} (Chụp duy nhất 1 khung hình):} Ngay tại thời điểm nhận tín hiệu kích hoạt, khối quản lý camera trích xuất tức thời đúng 1 khung hình mới nhất từ bộ đệm camera, loại bỏ hoàn toàn độ trễ tích lũy của việc thu và suy luận nhiều khung hình liên tiếp.
+    \item \textbf{Khối bao \texttt{AI local Inference} (Suy luận AI cục bộ):} Thực thi đồng thời hai mô hình thị giác máy tính ngay trên máy tính cục bộ đối với khung hình vừa chụp, bao gồm hai khối con đặt bên trong:
+    \begin{itemize}
+        \item \textbf{Khối con \texttt{YOLO26s}} (\textit{Object detector: 80 classes; Location: Left/Right/Front}): Quét khung hình với ngưỡng $\text{conf} \ge 0.45$ để nhận diện danh sách các đồ vật cụ thể thuộc 80 lớp COCO, ánh xạ sang tên tiếng Việt và gán vị trí tương đối theo chiều ngang (\textit{trái / trước mặt / phải}, có hiệu chỉnh chế độ đảo gương).
+        \item \textbf{Khối con \texttt{BLIP}} (\textit{Model: ViT + Cross-Attention Decoder; Output: Caption contextual ($\le 50$ token)}): Nạp trễ (lazy-load) mô hình \texttt{Salesforce/blip-image-captioning-large}, mã hóa bức ảnh bằng Vision Transformer (ViT) rồi sinh tự hồi quy một câu mô tả ngữ cảnh tổng thể dài tối đa $50$ token thông qua bộ giải mã Cross-Attention. Hai khối con bổ trợ trực tiếp cho nhau: BLIP nắm bắt bối cảnh và hành động chung, còn YOLO26s cung cấp danh sách vật thể định vị rõ ràng.
+    \end{itemize}
+    \item \textbf{Khối bao \texttt{Vietnamese Aggregation} -- khối con \texttt{Groq LLM}} (\textit{Aggregate 1--2 sentences from BLIP+YOLO}): Tiếp nhận đồng thời câu mô tả ngữ cảnh từ BLIP và danh sách vật thể kèm vị trí từ YOLO26s, sử dụng mô hình ngôn ngữ lớn Groq LLM để hợp nhất, khử trùng lặp và diễn đạt lại thành 1--2 câu tiếng Việt ngắn gọn, tự nhiên. Khi không có API key hoặc mất mạng, khối tự động chuyển sang bộ ghép câu tiếng Việt cục bộ.
+    \item \textbf{Khối \texttt{Audio} (Phát âm thanh phản hồi):} Chuyển câu mô tả tiếng Việt hoàn chỉnh sang giọng nói tiếng Việt qua hệ thống TTS 2 tầng để phát ngay cho người dùng, đồng thời lưu trữ bản ghi vào tệp lịch sử UTF-8 (\texttt{scene\_history.json}).
+\end{enumerate}
+
+% ==================== CHUONG 3 (MOI) ====================
+\chapter{Cơ sở Lý thuyết các Mô hình AI Sử dụng trong Hệ thống}
+
+Hệ thống AIris phối hợp năm nhóm mô hình trí tuệ nhân tạo chuyên biệt cho thị giác máy tính, theo dõi đa mục tiêu, ngôn ngữ -- thị giác, mô hình ngôn ngữ lớn và xử lý tiếng nói. Chương này trình bày cơ sở lý thuyết, kiến trúc cốt lõi và biểu thức toán học nền tảng của từng mô hình.
+
+\section{Mô hình phát hiện vật thể YOLO26s}
+\textbf{YOLO26s} thuộc họ mô hình phát hiện vật thể một giai đoạn (\textit{one-stage object detector}) của Ultralytics~\cite{ultralytics}, biến thể kích thước nhỏ (\textit{small}, dung lượng trọng số $\approx 19.5\text{ MB}$) cân bằng giữa tốc độ suy luận thời gian thực trên máy tính cá nhân và độ chính xác trên tập 80 lớp COCO.
+
+\subsection{Cấu trúc mạng và nguyên lý phát hiện đầu--cuối}
+Tương tự các thế hệ YOLO hiện đại, kiến trúc YOLO26s gồm ba phân hệ chính:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Backbone (Mạng xương sống):} Mạng tích chập sâu trích xuất bản đồ đặc trưng đa tỷ lệ (từ chi tiết biên cạnh cho vật nhỏ tới ngữ nghĩa mức cao cho vật lớn).
+    \item \textbf{Neck (Cổ mạng tổng hợp đặc trưng):} Kết hợp tháp đặc trưng hai chiều (FPN/PAN) để trộn thông tin ngữ nghĩa sâu với thông tin định vị không gian sắc nét ở nhiều độ phân giải.
+    \item \textbf{Head (Đầu phát hiện không neo -- Anchor-free \& NMS-free):} Dự đoán trực tiếp tọa độ bốn cạnh hộp bao và xác suất phân lớp tại mỗi điểm lưới mà không cần hộp neo định sẵn. Với chiến lược gán nhãn \textit{one-to-one} đầu--cuối (giảm phụ thuộc bước hậu xử lý Non-Maximum Suppression), YOLO26s đạt độ trễ thấp ($\approx 30\text{--}50\text{ ms}$/khung hình trên CPU) và hạn chế hiện tượng hộp bao chồng chéo.
+\end{itemize}
+
+\subsection{Hàm mất mát huấn luyện}
+Trong quá trình huấn luyện, bài toán tối ưu hóa đồng thời bài toán định vị hộp bao và phân loại đa nhãn theo hàm mục tiêu tổng hợp:
+\begin{equation}
+    \mathcal{L}_{\text{det}} = \lambda_{\text{box}}\,\mathcal{L}_{\text{CIoU}} + \lambda_{\text{cls}}\,\mathcal{L}_{\text{BCE}} + \lambda_{\text{dfl}}\,\mathcal{L}_{\text{DFL}}
+\end{equation}
+Trong đó, thành phần hồi quy hộp bao sử dụng hàm mất mát Complete-IoU ($\mathcal{L}_{\text{CIoU}}$)~\cite{zheng2020} nhằm tối ưu đồng thời diện tích chồng lấn, khoảng cách tâm và tỷ lệ khung hình:
+\begin{equation}
+    \mathcal{L}_{\text{CIoU}} = 1 - \text{IoU} + \frac{\rho^2(\mathbf{b}, \mathbf{b}^{\text{gt}})}{c^2} + \alpha v, \qquad
+    v = \frac{4}{\pi^2}\left(\arctan\frac{w^{\text{gt}}}{h^{\text{gt}}} - \arctan\frac{w}{h}\right)^2, \qquad
+    \alpha = \frac{v}{(1 - \text{IoU}) + v}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $\mathcal{L}_{\text{det}}$: hàm mất mát tổng hợp cho tác vụ phát hiện vật thể;
+    \item $\mathcal{L}_{\text{CIoU}}, \mathcal{L}_{\text{BCE}}, \mathcal{L}_{\text{DFL}}$: lần lượt là hàm mất mát hồi quy hộp bao Complete-IoU, hàm mất mát phân lớp nhị phân chéo (Binary Cross-Entropy) và Distribution Focal Loss cho biên hộp;
+    \item $\lambda_{\text{box}}, \lambda_{\text{cls}}, \lambda_{\text{dfl}} > 0$: các hệ số trọng số cân bằng đóng góp giữa ba thành phần mất mát;
+    \item $\text{IoU} \in [0, 1]$: tỷ số giao trên hợp giữa hộp dự đoán và hộp nhãn thực (ground truth);
+    \item $\mathbf{b}, \mathbf{b}^{\text{gt}}$: tọa độ tâm của hộp bao dự đoán và hộp bao thực; $\rho(\mathbf{b}, \mathbf{b}^{\text{gt}})$ là khoảng cách Euclid giữa hai tâm;
+    \item $c$: độ dài đường chéo của hộp bao nhỏ nhất chứa cả hộp dự đoán và hộp thực;
+    \item $w, h$ và $w^{\text{gt}}, h^{\text{gt}}$: chiều rộng, chiều cao của hộp bao dự đoán và hộp bao thực;
+    \item $v$: độ đo sai lệch tỷ lệ khung hình (\textit{aspect ratio}); $\alpha$: hệ số điều chỉnh ưu tiên tỷ lệ khung hình khi mức chồng lấn đủ lớn.
+\end{itemize}
+
+\section{Thuật toán theo dõi đa vật thể BoT-SORT}
+Khi người khiếm thị di chuyển hoặc xoay camera, đầu ra độc lập từng khung hình của YOLO dễ bị nhấp nháy tọa độ hoặc mất vật thoáng qua. AIris tích hợp \textbf{BoT-SORT}~\cite{botsort} ngay sau YOLO26s (\texttt{persist=True}) theo mô hình \textit{Tracking-by-Detection} gồm ba cơ chế chính.
+
+\subsection{Bộ lọc Kalman dự đoán và làm mượt quỹ đạo}
+Khác với bộ lọc Kalman trong SORT cổ điển mô hình hóa diện tích và tỷ lệ cạnh, BoT-SORT ước lượng trực tiếp bề rộng và chiều cao hộp bao thông qua vector trạng thái 8 chiều ở khung hình thứ $k$:
+\begin{equation}
+    \mathbf{x}_k = \begin{bmatrix} c_x & c_y & w & h & \dot{c}_x & \dot{c}_y & \dot{w} & \dot{h} \end{bmatrix}^\top
+\end{equation}
+Chu trình bộ lọc Kalman gồm bước \textit{dự đoán} (từ trạng thái bước $k-1$ sang bước $k$) và bước \textit{cập nhật} (khi nhận đo lường mới $\mathbf{z}_k$ từ YOLO26s):
+\begin{equation}
+    \hat{\mathbf{x}}_{k|k-1} = \mathbf{F}\,\hat{\mathbf{x}}_{k-1|k-1}, \qquad
+    \mathbf{P}_{k|k-1} = \mathbf{F}\,\mathbf{P}_{k-1|k-1}\,\mathbf{F}^\top + \mathbf{Q}
+\end{equation}
+\begin{equation}
+    \mathbf{K}_k = \mathbf{P}_{k|k-1}\mathbf{H}^\top\!\left(\mathbf{H}\mathbf{P}_{k|k-1}\mathbf{H}^\top + \mathbf{R}\right)^{-1}, \qquad
+    \hat{\mathbf{x}}_{k|k} = \hat{\mathbf{x}}_{k|k-1} + \mathbf{K}_k\!\left(\mathbf{z}_k - \mathbf{H}\hat{\mathbf{x}}_{k|k-1}\right)
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $\mathbf{x}_k \in \mathbb{R}^8$: vector trạng thái hộp bao tại thời điểm $k$, gồm tâm $(c_x, c_y)$, kích thước $(w, h)$ và các vận tốc tương ứng $(\dot{c}_x, \dot{c}_y, \dot{w}, \dot{h})$;
+    \item $\hat{\mathbf{x}}_{k|k-1}, \hat{\mathbf{x}}_{k|k}$: ước lượng trạng thái tiên nghiệm (dự đoán) và hậu nghiệm (sau khi cập nhật đo lường);
+    \item $\mathbf{P}_{k|k-1}, \mathbf{P}_{k-1|k-1} \in \mathbb{R}^{8\times 8}$: ma trận hiệp phương sai sai số ước lượng;
+    \item $\mathbf{F} \in \mathbb{R}^{8\times 8}$: ma trận chuyển trạng thái theo mô hình vận tốc không đổi; $\mathbf{H} \in \mathbb{R}^{4\times 8}$: ma trận quan sát ánh xạ trạng thái sang không gian đo lường $[c_x, c_y, w, h]^\top$;
+    \item $\mathbf{Q} \in \mathbb{R}^{8\times 8}, \mathbf{R} \in \mathbb{R}^{4\times 4}$: ma trận hiệp phương sai nhiễu quá trình và nhiễu đo lường;
+    \item $\mathbf{K}_k \in \mathbb{R}^{8\times 4}$: ma trận độ lợi Kalman quyết định mức tin cậy giữa mô hình dự đoán và đo lường mới $\mathbf{z}_k \in \mathbb{R}^4$ từ YOLO26s.
+\end{itemize}
+
+\subsection{Bù chuyển động camera (CMC) và đối sánh quỹ đạo}
+Điểm mạnh quyết định của BoT-SORT trên camera đeo ngực hoặc camera cầm tay là khối \textbf{Camera Motion Compensation (CMC)}. Bằng cách trích xuất điểm đặc trưng nền và tính luồng quang thưa kết hợp RANSAC giữa hai khung hình liên tiếp $k-1$ và $k$, thuật toán ước lượng ma trận biến đổi Affine toàn cục $\mathbf{M}_{k-1}^{k} = [\mathbf{A}_{2\times 2} \mid \mathbf{t}_{2\times 1}] \in \mathbb{R}^{2\times 3}$ để hiệu chỉnh tâm hộp bao dự đoán sang hệ tọa độ khung hình mới:
+\begin{equation}
+    \tilde{\mathbf{c}}_{k|k-1} = \mathbf{A}_{2\times 2}\,\hat{\mathbf{c}}_{k|k-1} + \mathbf{t}_{2\times 1}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $\hat{\mathbf{c}}_{k|k-1} = [\hat{c}_x, \hat{c}_y]^\top$: tọa độ tâm dự đoán trước khi bù chuyển động camera;
+    \item $\tilde{\mathbf{c}}_{k|k-1} \in \mathbb{R}^2$: tọa độ tâm sau khi hiệu chỉnh sang hệ tọa độ khung hình $k$;
+    \item $\mathbf{A}_{2\times 2} \in \mathbb{R}^{2\times 2}$: ma trận tuyến tính biểu diễn phép xoay và co giãn của nền ảnh do rung lắc camera;
+    \item $\mathbf{t}_{2\times 1} \in \mathbb{R}^2$: vector tịnh tiến toàn cục của khung hình giữa hai bước liên tiếp.
+\end{itemize}
+Sau bước bù chuyển động, các hộp bao phát hiện mới được chia theo hai bậc tin cậy cao/thấp (kế thừa cơ chế BYTE) và ghép cặp với quỹ đạo hiện có bằng thuật toán Hungarian dựa trên ma trận chi phí khoảng cách IoU, giúp duy trì liên tục ID của đồ vật mục tiêu.
+
+\section{Mô hình nhận diện và theo dõi bàn tay MediaPipe Hands}
+\textbf{MediaPipe Hands}~\cite{mediapipe} là mô hình học sâu nhẹ chuyên biệt cho theo dõi bàn tay thời gian thực trên thiết bị cá nhân, tổ chức theo đường ống hai tầng:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Tầng 1 -- Bộ phát hiện lòng bàn tay (BlazePalm):} Thay vì phát hiện toàn bộ bàn tay vốn có các ngón tay co duỗi phức tạp và dễ che khuất nhau, BlazePalm chỉ phát hiện vùng \textit{lòng bàn tay} tương đối cứng vững, kết hợp mạng trích xuất đặc trưng SSD nhẹ với Feature Pyramid Network (FPN) và hồi quy các điểm neo lòng bàn tay để tính góc xoay chuẩn hóa bàn tay.
+    \item \textbf{Tầng 2 -- Mạng hồi quy 21 khớp tay (Hand Landmark Model):} Trên vùng ảnh bàn tay đã được cắt và xoay thẳng từ Tầng 1, mạng tích chập dự đoán đồng thời ba đầu ra biểu diễn dưới dạng bộ ba:
+    \begin{equation}
+        \mathcal{H} = \Big(\big\{(x_i, y_i, z_i)\big\}_{i=1}^{21},\;\; p_{\text{hand}},\;\; h_{\text{side}}\Big)
+    \end{equation}
+    \textbf{Chú thích ký hiệu toán học:}
+    \begin{itemize}
+        \item $\mathcal{H}$: cấu trúc đầu ra đầy đủ của một bàn tay được phát hiện bởi MediaPipe Hands;
+        \item $(x_i, y_i) \in [0, 1]^2$: tọa độ 2D chuẩn hóa theo chiều rộng $W$ và chiều cao $H$ khung hình của điểm mốc khớp tay thứ $i$ ($i = 1, \dots, 21$, trải từ cổ tay $i=1$ tới 5 đầu ngón tay);
+        \item $z_i \in \mathbb{R}$: độ sâu tương đối của khớp thứ $i$ lấy gốc tại cổ tay ($z_1 = 0$), mang giá trị âm hơn khi khớp nằm gần camera hơn;
+        \item $p_{\text{hand}} \in [0, 1]$: xác suất hiện diện bàn tay thực sự trong vùng ảnh cắt; nếu $p_{\text{hand}}$ cao ở khung hình hiện tại, hệ thống tái sử dụng ngay hộp bao của 21 điểm mốc để theo dõi ở khung hình kế tiếp mà không cần chạy lại BlazePalm, giảm mạnh thời gian suy luận;
+        \item $h_{\text{side}} \in \{\text{Left}, \text{Right}\}$: nhãn phân loại bàn tay trái hoặc bàn tay phải.
+    \end{itemize}
+\end{enumerate}
+
+\section{Mô hình Thị giác -- Ngôn ngữ BLIP}
+\textbf{BLIP} (\textit{Bootstrapping Language-Image Pre-training})~\cite{blip} là kiến trúc đa phương thức hợp nhất giữa hiểu ảnh và sinh ngôn ngữ, được AIris sử dụng qua phiên bản \texttt{Salesforce/blip-image-captioning-large} để mô tả ngữ cảnh tổng quát của khung hình.
+
+\subsection{Bộ mã hóa ảnh Vision Transformer (ViT)}
+Ảnh màu RGB đầu vào $I \in \mathbb{R}^{H \times W \times 3}$ được thay đổi kích thước về chuẩn đầu vào của ViT và chia thành lưới các mảnh ảnh vuông không chồng lấn kích thước $P \times P$~\cite{dosovitskiy2020}, với tổng số mảnh ảnh:
+\begin{equation}
+    N = \frac{H \cdot W}{P^2}, \qquad V = \text{ViT}(I) \in \mathbb{R}^{(N+1) \times d}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $I \in \mathbb{R}^{H \times W \times 3}$: ảnh đầu vào hệ màu RGB có kích thước $H \times W$ và 3 kênh màu;
+    \item $P \in \mathbb{Z}^+$: kích thước cạnh mỗi mảnh ảnh (patch, ví dụ $P = 16\text{ pixel}$);
+    \item $N$: tổng số mảnh ảnh tách ra từ khung hình; cộng thêm 1 token đặc biệt \texttt{[CLS]} đại diện ngữ nghĩa toàn ảnh tạo thành $N+1$ token thị giác;
+    \item $d$: số chiều không gian vector ẩn (embedding dimension) của Vision Transformer;
+    \item $V = \text{ViT}(I)$: ma trận chuỗi đặc trưng thị giác đầu ra sau các khối Multi-Head Self-Attention.
+\end{itemize}
+
+\subsection{Cơ chế Cross-Attention và giải mã sinh câu mô tả}
+Trong cả bộ mã hóa ViT (Self-Attention) và bộ giải mã văn bản có điều kiện ảnh (Image-grounded Text Decoder dùng Cross-Attention), phép tính chú ý cốt lõi là \textit{Scaled Dot-Product Attention}~\cite{vaswani2017}:
+\begin{equation}
+    \text{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \text{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_k}}\right)\mathbf{V}
+\end{equation}
+Tại tầng Cross-Attention của bộ giải mã BLIP, ma trận truy vấn $\mathbf{Q}$ được chiếu từ trạng thái ẩn của các từ đã sinh, còn cặp khóa $\mathbf{K}$ và giá trị $\mathbf{V}$ được chiếu trực tiếp từ đặc trưng ảnh $V = \text{ViT}(I)$. Bộ giải mã sinh tuần tự từng từ $w_t$ theo cơ chế tự hồi quy bằng cách tối ưu hóa hàm mất mát mô hình ngôn ngữ:
+\begin{equation}
+    \mathcal{L}_{\text{LM}} = -\sum_{t=1}^{L} \log P(w_t \mid w_{<t},\; V)
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $\mathbf{Q}, \mathbf{K}, \mathbf{V}$: các ma trận Truy vấn (Query), Khóa (Key) và Giá trị (Value) trong cơ chế chú ý;
+    \item $d_k \in \mathbb{Z}^+$: số chiều của vector khóa $\mathbf{K}$, hệ số $1/\sqrt{d_k}$ giúp ổn định phương sai tích vô hướng và tránh bão hòa hàm $\text{softmax}$;
+    \item $\mathcal{L}_{\text{LM}}$: hàm mất mát mô hình ngôn ngữ (Language Modeling Loss) dạng âm log-xác suất hợp lý;
+    \item $w_t$: token ngôn ngữ được dự đoán ở bước thời gian $t$; $w_{<t} = (w_1, \dots, w_{t-1})$: chuỗi các token đã sinh trước đó;
+    \item $L$: độ dài chuỗi mô tả (trong AIris giới hạn $L \le 50$ token để giữ câu gọn và giảm thời gian suy luận).
+\end{itemize}
+Bên cạnh kiến trúc, điểm nổi bật của BLIP là kỹ thuật tiền huấn luyện \textbf{CapFilt} (\textit{Captioner -- Filter}), dùng bộ sinh chú thích tổng hợp kết hợp bộ lọc đối sánh ảnh--văn bản để làm sạch dữ liệu web nhiễu, nhờ đó câu mô tả sinh ra sát ngữ cảnh thực tế hơn.
+
+\section{Mô hình Ngôn ngữ Lớn Groq LLM}
+Trong AIris, dịch vụ \textbf{Groq LLM} (mô hình \texttt{openai/gpt-oss-120b}) được sử dụng ở hai vị trí: tổng hợp câu mô tả tiếng Việt tự nhiên từ đầu ra BLIP + YOLO26s, và dự phòng ánh xạ tên đồ vật tiếng Việt ngoài từ điển sang lớp COCO.
+
+Về mặt lý thuyết, LLM hoạt động dựa trên kiến trúc \textbf{Transformer chỉ gồm bộ giải mã} (\textit{Decoder-only Transformer})~\cite{vaswani2017} sử dụng Masked Self-Attention để dự đoán phân phối xác suất của token kế tiếp $y_t$ dựa trên ngữ cảnh nhắc lệnh $\mathbf{u}$ (prompt chứa caption BLIP và danh sách vật thể YOLO) và các token đã sinh $y_{<t}$. Xác suất chọn từ $v_j$ trong tập từ vựng $\mathcal{V}$ được điều chỉnh bởi tham số nhiệt độ $\tau > 0$:
+\begin{equation}
+    P(y_t = v_j \mid y_{<t},\; \mathbf{u}) = \frac{\exp(z_{t,j} / \tau)}{\sum_{k=1}^{|\mathcal{V}|} \exp(z_{t,k} / \tau)}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $y_t$: token đầu ra tiếng Việt tại bước sinh thứ $t$; $y_{<t}$: chuỗi các token đã sinh trước bước $t$;
+    \item $\mathbf{u}$: chuỗi ngữ cảnh đầu vào (system prompt + câu mô tả thô BLIP + danh sách vật thể định vị từ YOLO26s);
+    \item $\mathcal{V}$: tập từ vựng của mô hình ngôn ngữ với kích thước $|\mathcal{V}|$; $v_j \in \mathcal{V}$ là phần tử từ vựng thứ $j$;
+    \item $z_{t,j} \in \mathbb{R}$: giá trị điểm số chưa chuẩn hóa (logit) mà mạng gán cho token $v_j$ ở bước $t$;
+    \item $\tau > 0$: tham số nhiệt độ (\textit{temperature}). Khi $\tau$ nhỏ ($\tau = 0.3$ trong AIris), phân phối xác suất tập trung mạnh vào các token có điểm logit cao nhất, giúp câu tổng hợp tiếng Việt bám sát dữ liệu thị giác thực tế và giảm thiểu hiện tượng suy diễn sai lệch (\textit{hallucination}).
+\end{itemize}
+Nhờ thực thi trên kiến trúc phần cứng LPU (\textit{Language Processing Unit}) tất định của Groq, tốc độ sinh token đạt hàng trăm token/giây, đảm bảo tổng thời gian khâu tổng hợp tiếng Việt chỉ chiếm một phần nhỏ trong ngân sách độ trễ $1\text{--}3\text{ giây}$.
+
+\section{Các mô hình Xử lý Giọng nói Tiếng Việt (STT và TTS)}
+Để người khiếm thị tương tác rảnh tay hoàn toàn bằng tiếng Việt, hệ thống tích hợp các mô hình chuyển đổi tiếng nói -- văn bản (STT) và văn bản -- tiếng nói (TTS):
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Nhận diện giọng nói (STT):} Ưu tiên \textbf{Web Speech API} cấu hình \texttt{vi-VN} chạy trực tiếp trên trình duyệt cho độ trễ tức thời khi nghe lệnh điều khiển; đồng thời tích hợp mô hình dự phòng cục bộ \textbf{Whisper} (\texttt{openai/whisper-tiny})~\cite{radford2023}. Whisper sử dụng kiến trúc \textit{Encoder--Decoder Transformer}: tín hiệu âm thanh lấy mẫu ở $16\text{ kHz}$ được biến đổi sang phổ log-Mel 80 kênh làm đầu vào cho Encoder, sau đó Decoder giải mã tự hồi quy chuỗi ký tự tiếng Việt theo mã ngôn ngữ \texttt{<|vi|>}.
+    \item \textbf{Tổng hợp giọng nói (TTS):} Hoạt động theo cơ chế hai tầng: Tầng 1 khai thác bộ tổng hợp giọng nói cục bộ của hệ điều hành/trình duyệt (\texttt{SpeechSynthesis} với giọng tiếng Việt \texttt{vi-VN}) có độ trễ gần $0\text{ ms}$; Tầng 2 sử dụng \textbf{gTTS} trên máy chủ FastAPI để tổng hợp sóng âm MP3 tiếng Việt khi trình duyệt thiếu gói giọng địa phương.
+\end{itemize}
+
+Bảng~\ref{tab:ai_models_summary} tổng hợp toàn bộ các mô hình AI tham gia vận hành hệ thống AIris.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.28}
+\caption{Tổng hợp các mô hình AI sử dụng trong hệ thống AIris}
+\label{tab:ai_models_summary}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.3cm}@{}}
+\toprule
+\textcolor{ThesisNavy}{\textbf{Mô hình}} &
+\textcolor{ThesisNavy}{\textbf{Nền tảng kiến trúc}} &
+\textcolor{ThesisNavy}{\textbf{Vai trò trong AIris}} &
+\textcolor{ThesisNavy}{\textbf{Nơi thực thi}} \\
+\midrule
+YOLO26s & One-stage CNN, Anchor-free / NMS-free & Phát hiện 80 lớp đồ vật COCO cho cả tìm đồ và mô tả cảnh. & Cục bộ \\
+BoT-SORT & Kalman 8D + CMC Affine + Hungarian & Giữ cố định ID và làm mượt hộp bao vật thể khi camera rung/xoay. & Cục bộ \\
+MediaPipe Hands & BlazePalm + CNN hồi quy 21 khớp tay & Theo dõi vị trí bàn tay thời gian thực để tính vector dẫn hướng. & Cục bộ \\
+BLIP-large & ViT Encoder + Cross-Attention Decoder & Sinh câu mô tả ngữ cảnh tổng thể ($\le 50$ token) từ 1 khung hình. & Cục bộ (nạp trễ) \\
+Groq LLM & Decoder-only Transformer trên LPU & Tổng hợp đầu ra BLIP + YOLO thành 1--2 câu tiếng Việt tự nhiên. & Cloud (tùy chọn) \\
+Web Speech / Whisper \& gTTS & STT trình duyệt / Encoder--Decoder Mel; TTS 2 tầng & Nghe lệnh điều khiển tiếng Việt và phát âm thanh phản hồi rảnh tay. & Trình duyệt \& Cục bộ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================== CHUONG 4 ====================
+\chapter{Chức năng Hướng dẫn Tìm đồ}
+
+\section{Luồng hoạt động và máy trạng thái 6 giai đoạn}
+Chức năng \textbf{Activity Guide} vận hành theo một máy trạng thái hữu hạn gồm 6 giai đoạn khép kín:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \texttt{IDLE}: Trạng thái chờ. Khi người dùng nhập hoặc nói yêu cầu (ví dụ: ``tìm chai nước''), hệ thống ánh xạ cụm từ tiếng Việt sang danh sách nhãn lớp COCO của YOLO thông qua từ điển \texttt{VIETNAMESE\_OBJECT\_MAP} (và gọi Groq LLM dự phòng nếu vật nằm ngoài từ điển), sau đó chuyển sang \texttt{FINDING\_OBJECT}.
+    \item \texttt{FINDING\_OBJECT}: YOLO26s quét khung hình. Nếu chưa thấy vật, nhắc người dùng xoay nhẹ camera; khi thấy vật với độ tin cậy $\ge 0.5$, lưu vị trí ban đầu, đọc mô tả vị trí theo lưới $3\times 3$ và chuyển sang \texttt{GUIDING\_TO\_PICKUP}.
+    \item \texttt{GUIDING\_TO\_PICKUP}: Chạy vòng lặp dẫn hướng. Giao diện lấy khung hình mỗi $100\text{ ms}$ ($\approx 10\text{ FPS}$) để vẽ hộp bao và kiểm tra chạm vật liên tục, nhưng câu chỉ dẫn mới chỉ cập nhật mỗi \textbf{3 giây} (\texttt{GUIDANCE\_UPDATE\_INTERVAL\_SEC = 3}) để người dùng kịp lắng nghe và di chuyển tay.
+    \item \texttt{CONFIRMING\_PICKUP} / \texttt{VERIFYING\_OBJECT}: Kích hoạt ngay khi bàn tay chạm tới vật (hoặc vật bị tay che khuất quá $1.0\text{ s}$ ở gần tay). Riêng các cặp vật có hình dạng dễ nhầm lẫn (như đồng hồ đeo tay và đồng hồ treo tường) sẽ đi qua trạng thái xác minh \texttt{VERIFYING\_OBJECT}.
+    \item \texttt{AWAITING\_FEEDBACK}: Hệ thống hỏi người dùng xác nhận: \textit{``Tay bạn đã chạm tới [đồ vật]. Có đúng vật bạn cần không?''}.
+    \item \texttt{DONE}: Nếu người dùng xác nhận \textbf{Có}, kết thúc nhiệm vụ. Nếu báo \textbf{Không}, hệ thống kích hoạt cơ chế thích nghi điều chỉnh tham số rồi quay lại \texttt{FINDING\_OBJECT}.
+\end{enumerate}
+
+\section{Phối hợp giữa YOLO26s, BoT-SORT và MediaPipe Hands}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{YOLO26s:} Phát hiện nhanh 80 lớp đồ vật phổ biến (COCO) trên từng khung hình với ngưỡng tin cậy mặc định $\text{conf} = 0.5$.
+    \item \textbf{BoT-SORT (Multi-Object Tracking):} Chạy ngay sau YOLO26s (\texttt{persist=True}) để giữ cố định mã định danh ID của vật qua các khung hình, làm mượt tọa độ hộp bao bằng \textbf{bộ lọc Kalman}, và thực hiện \textbf{bù chuyển động camera (CMC)} giúp không mất dấu đồ vật khi người dùng xoay người hoặc rung tay.
+    \item \textbf{MediaPipe Hands:} Trích xuất 21 điểm mốc khớp bàn tay chuẩn hóa $(x_i, y_i) \in [0, 1]^2$ trong thời gian thực (tối đa 2 bàn tay; khi có 2 bàn tay, hệ thống chọn bàn tay gần vật thể mục tiêu nhất).
+\end{itemize}
+
+\section{Hệ thống công thức toán học và chú thích ký hiệu}
+Xét khung hình kích thước bề rộng $W$ và chiều cao $H$ (mặc định $640\times 480\text{ pixel}$), hệ tọa độ ảnh OpenCV có gốc $(0, 0)$ tại góc \textbf{trên--trái}, trục $x$ tăng sang phải, trục $y$ tăng xuống dưới.
+
+\subsection{Hộp bao, tâm và diện tích}
+Hộp bao vật thể $B_o$ từ YOLO26s và hộp bao bàn tay $B_h$ dựng từ 21 điểm mốc của MediaPipe được xác định như sau:
+\begin{equation}
+    B_o = [x_{o1},\; y_{o1},\; x_{o2},\; y_{o2}]
+\end{equation}
+\begin{equation}
+    B_h = \left[\left\lfloor W \cdot \min_{i=1..21} x_i \right\rfloor,\; \left\lfloor H \cdot \min_{i=1..21} y_i \right\rfloor,\; \left\lfloor W \cdot \max_{i=1..21} x_i \right\rfloor,\; \left\lfloor H \cdot \max_{i=1..21} y_i \right\rfloor\right]
+\end{equation}
+Tâm $C(B)$ và diện tích $A(B)$ của một hộp bao bất kỳ $B = [x_1, y_1, x_2, y_2]$:
+\begin{equation}
+    C(B) = (c_x, c_y) = \left(\frac{x_1 + x_2}{2},\; \frac{y_1 + y_2}{2}\right), \qquad A(B) = (x_2 - x_1)(y_2 - y_1)
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $W, H$: bề rộng và chiều cao khung hình tính bằng pixel;
+    \item $B_o$: hộp bao vật thể mục tiêu với $(x_{o1}, y_{o1})$ là tọa độ góc trên--trái và $(x_{o2}, y_{o2})$ là tọa độ góc dưới--phải;
+    \item $B_h = [x_{h1}, y_{h1}, x_{h2}, y_{h2}]$: hộp bao bàn tay ngoại tiếp 21 điểm mốc khớp tay;
+    \item $(x_i, y_i) \in [0, 1]^2$: tọa độ chuẩn hóa của điểm mốc khớp bàn tay thứ $i$ ($i = 1, \dots, 21$); $\lfloor \cdot \rfloor$ là phép làm tròn xuống số nguyên gần nhất;
+    \item $C(B) = (c_x, c_y)$: tọa độ tâm hình học của hộp $B$; cụ thể $C(B_o) = (c_{ox}, c_{oy})$ là tâm vật thể và $C(B_h) = (c_{hx}, c_{hy})$ là tâm bàn tay;
+    \item $A(B)$: diện tích hình chữ nhật hộp bao tính theo $\text{pixel}^2$; ký hiệu $A_o = A(B_o)$ và $A_h = A(B_h)$.
+\end{itemize}
+
+\subsection{Phân vùng vị trí ban đầu (lưới \texorpdfstring{$3\times 3$}{3x3}) và hiệu chỉnh đảo gương}
+Khi mới tìm thấy vật, khung hình được chia thành lưới $3\times 3$ theo tọa độ tâm vật $(c_{ox}, c_{oy})$ và diện tích tương đối $A_{\text{rel}}$:
+\begin{equation}
+    A_{\text{rel}} = \frac{A_o}{W \cdot H}, \qquad
+    \text{v\_pos} =
+    \begin{cases}
+        \text{``ở phía trên''} & \text{nếu } c_{oy} < \dfrac{H}{3} \\[6pt]
+        \text{``ở phía dưới''} & \text{nếu } c_{oy} > \dfrac{2H}{3} \\[6pt]
+        \text{``ngang tầm ngực''} & \text{nếu } \dfrac{H}{3} \le c_{oy} \le \dfrac{2H}{3}
+    \end{cases}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $A_{\text{rel}} \in [0, 1]$: tỷ lệ diện tích chiếm chỗ của vật thể so với tổng diện tích khung hình ($W \cdot H$), dùng để ước lượng khoảng cách sơ bộ ban đầu;
+    \item $\text{v\_pos}$: nhãn vùng vị trí theo phương thẳng đứng chia đều khung hình làm 3 dải bởi hai mốc $H/3$ và $2H/3$;
+    \item $c_{oy}$: tung độ (tọa độ theo trục dọc) của tâm hộp bao vật thể mục tiêu.
+\end{itemize}
+
+Trên trục ngang ($c_{ox}$ so với hai mốc $W/3$ và $2W/3$) và khoảng cách sơ bộ, quy tắc phụ thuộc vào cờ hướng camera \texttt{camera\_facing\_towards\_user} như minh họa ở Hình~\ref{fig:grid_mirror}: với webcam hướng vào người (\texttt{True}), hình ảnh bị đảo gương nên $c_{ox} < W/3$ tương ứng \textit{``bên phải bạn''} và vật lớn ($A_{\text{rel}} > 0.10$) nằm gần camera tức \textit{``hơi xa người bạn''}; ngược lại với ESP32-CAM đeo ngực hướng ra ngoài (\texttt{False}), $c_{ox} < W/3$ là \textit{``bên trái bạn''} và vật lớn là \textit{``rất gần bạn''}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig1_grid_and_mirror.png}
+    \caption{Phân vùng vị trí lưới $3\times 3$ và quy tắc đảo gương giữa Webcam laptop và ESP32-CAM đeo ngực.}
+    \label{fig:grid_mirror}
+\end{figure}
+
+\subsection{Vector dẫn hướng 2D, khoảng cách và vùng chết (Dead-Zone)}
+Vector dịch chuyển từ tâm bàn tay tới tâm vật thể và khoảng cách Euclid chuẩn hóa được tính theo:
+\begin{equation}
+    \Delta x = c_{ox} - c_{hx}, \qquad \Delta y = c_{oy} - c_{hy}
+\end{equation}
+\begin{equation}
+    d = \sqrt{\Delta x^2 + \Delta y^2}, \qquad d_{\text{rel}} = \frac{d}{W}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $(c_{ox}, c_{oy})$ và $(c_{hx}, c_{hy})$: tọa độ tâm hộp bao vật thể và tâm hộp bao bàn tay (đơn vị pixel);
+    \item $\Delta x, \Delta y$: độ lệch theo phương ngang và phương dọc từ bàn tay đến vật thể; dấu của $\Delta x$ quyết định lệnh sang trái/phải (có xét cờ đảo gương), dấu của $\Delta y$ quyết định lệnh nâng lên/hạ xuống;
+    \item $d$: khoảng cách Euclid trên mặt phẳng ảnh 2D giữa hai tâm (đơn vị pixel);
+    \item $d_{\text{rel}}$: khoảng cách tương đối chuẩn hóa theo chiều rộng khung hình $W$ (vô thứ nguyên), giúp các ngưỡng phân mức gần/xa độc lập với độ phân giải camera.
+\end{itemize}
+
+Để tránh lệnh bị rung khi tay gần thẳng hàng với vật, hệ thống áp dụng \textbf{vùng chết 5\%} (Hình~\ref{fig:vector_dz}): chỉ phát lệnh ngang khi $|\Delta x| > 0.05\,W$ ($32\text{ px}$ ở ảnh $640\times 480$) và lệnh dọc khi $|\Delta y| > 0.05\,H$ ($24\text{ px}$). Mức độ gần $d_{\text{rel}}$ được quy đổi thành 5 nấc ngôn ngữ: $<0.05$ (\textit{rất gần, sắp chạm tới}), $<0.10$ (\textit{rất gần}), $<0.15$ (\textit{khá gần}), $<0.25$ (\textit{ở gần đó}) và $\ge 0.25$ (\textit{còn cách một đoạn}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{fig2_vector_deadzone.png}
+    \caption{Hình học dẫn hướng 2D: hộp bao bàn tay $B_h$, vật thể $B_o$, vector $(\Delta x, \Delta y)$ và vùng chết 5\%.}
+    \label{fig:vector_dz}
+\end{figure}
+
+\subsection{Ước lượng độ sâu đơn camera bằng tỷ lệ diện tích (\texorpdfstring{$R_{\text{depth}}$}{R\_depth})}
+Không có cảm biến chiều sâu, hệ thống khai thác nguyên lý phối cảnh thông qua tỷ số diện tích hộp vật thể trên diện tích hộp bàn tay:
+\begin{equation}
+    R_{\text{depth}} = \frac{A_o / (W \cdot H)}{A_h / (W \cdot H)} = \frac{A_o}{A_h}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $R_{\text{depth}} \in \mathbb{R}^+$: chỉ số ước lượng độ sâu tương đối giữa vật thể và bàn tay (vô thứ nguyên);
+    \item $A_o, A_h > 0$: diện tích hộp bao vật thể và hộp bao bàn tay tính bằng $\text{pixel}^2$;
+    \item $A_o / (W \cdot H)$ và $A_h / (W \cdot H)$: diện tích chuẩn hóa theo toàn khung hình (đại lượng $W\cdot H$ triệt tiêu trong tỷ số).
+\end{itemize}
+
+Như thể hiện ở Hình~\ref{fig:depth_heuristic}, nếu $R_{\text{depth}} < 0.4$ (bàn tay lớn hơn vật nhiều) hoặc $R_{\text{depth}} > 2.5$ (vật lớn hơn bàn tay nhiều), hệ thống sẽ bổ sung chỉ dẫn tiến/lùi theo chiều sâu (có đảo chiều giữa webcam hướng vào người và ESP32-CAM hướng ra ngoài); khi $0.4 \le R_{\text{depth}} \le 2.5$, tay và vật được coi là ở cùng tầm độ sâu để tập trung căn chỉnh 2D.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig3_depth_heuristic.png}
+    \caption{Ước lượng độ sâu đơn camera bằng tỷ lệ diện tích $R_{\text{depth}}$ và cơ chế siết cổng độ sâu khi phản hồi ``Không''.}
+    \label{fig:depth_heuristic}
+\end{figure}
+
+\subsection{Điều kiện xác nhận chạm vật và dự phòng che khuất}
+Gọi $A_{\text{inter}}$ là diện tích vùng giao nhau giữa hộp bàn tay $B_h = [x_{h1}, y_{h1}, x_{h2}, y_{h2}]$ và hộp vật thể $B_o = [x_{o1}, y_{o1}, x_{o2}, y_{o2}]$:
+\begin{equation}
+    A_{\text{inter}} = \max\!\big(0,\; \min(x_{h2}, x_{o2}) - \max(x_{h1}, x_{o1})\big) \times \max\!\big(0,\; \min(y_{h2}, y_{o2}) - \max(y_{h1}, y_{o1})\big)
+\end{equation}
+Hai chỉ số chồng lấn hình học là Intersection over Union ($\text{IoU}$) và tỷ lệ bao phủ vật thể ($\text{OverlapRatio}$):
+\begin{equation}
+    \text{IoU}(B_h, B_o) = \frac{A_{\text{inter}}}{A_h + A_o - A_{\text{inter}}}, \qquad \text{OverlapRatio} = \frac{A_{\text{inter}}}{A_o}
+\end{equation}
+Bàn tay được xác nhận \textbf{đã chạm vật} khi thỏa mãn đồng thời điều kiện gần nhau trên 2D và tương đồng độ sâu (Hình~\ref{fig:contact_iou}):
+\begin{equation}
+    \text{proximity\_2d} = \big(d < 100\text{ px}\big) \;\lor\; \big(\text{IoU} > 0.30\big) \;\lor\; \big(\text{OverlapRatio} > 0.40\big)
+\end{equation}
+\begin{equation}
+    \text{depth\_similar} = \left(\frac{0.30}{s} \le R_{\text{depth}} \le 3.00 \cdot s\right), \qquad \text{reached} = \text{proximity\_2d} \;\land\; \text{depth\_similar}
+\end{equation}
+\textbf{Chú thích ký hiệu toán học:}
+\begin{itemize}[leftmargin=1.5em]
+    \item $A_{\text{inter}} \ge 0$: diện tích vùng hình chữ nhật giao nhau giữa $B_h$ và $B_o$ ($\text{pixel}^2$); bằng $0$ khi hai hộp rời nhau;
+    \item $\text{IoU}(B_h, B_o) \in [0, 1]$: tỷ số giữa diện tích giao và diện tích hợp ($A_h + A_o - A_{\text{inter}}$) của hộp bàn tay và hộp vật thể;
+    \item $\text{OverlapRatio} \in [0, 1]$: phần trăm diện tích vật thể bị hộp bàn tay che phủ (hữu ích khi vật nhỏ nằm gọn trong lòng bàn tay nên $\text{IoU}$ nhỏ nhưng $\text{OverlapRatio}$ lớn);
+    \item $\text{proximity\_2d}, \text{depth\_similar}, \text{reached} \in \{\text{True}, \text{False}\}$: các biến logic (Boolean) kiểm tra lần lượt điều kiện tiệm cận 2D, điều kiện cùng mặt phẳng độ sâu và kết luận cuối cùng đã chạm vật;
+    \item $\lor, \land$: toán tử logic HOẶC (chỉ cần 1 trong 3 điều kiện 2D đúng) và VÀ (bắt buộc thỏa mãn đồng thời cả 2D lẫn độ sâu);
+    \item $s \in (0, 1]$: hệ số siết cổng độ sâu thích nghi ($s = 1.0$ ở trạng thái mặc định).
+\end{itemize}
+
+Ngoài ra, nếu vật thể bị bàn tay che khuất và biến mất khỏi YOLO quá $1.0\text{ s}$ trong khi khoảng cách từ tâm tay tới vị trí cuối của vật thỏa $d_{\text{last}} < 1.5 \times 100 = 150\text{ px}$ (với $d_{\text{last}}$ là khoảng cách Euclid tính từ tâm bàn tay hiện tại đến tâm cuối cùng được ghi nhận của vật trước khi mất dấu), hệ thống cũng tự động chuyển sang bước hỏi xác nhận chạm vật.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig4_contact_iou_overlap.png}
+    \caption{Các điều kiện xác nhận tay đã chạm vật (IoU, OverlapRatio, khoảng cách $d$) và cơ chế dự phòng khi tay che kín vật.}
+    \label{fig:contact_iou}
+\end{figure}
+
+\subsection{Cơ chế phản hồi thích nghi (\texorpdfstring{\texttt{handle\_feedback}}{handle\_feedback})}
+Mỗi khi người dùng báo \textbf{Không} ở bước xác nhận, hệ thống tăng biến \texttt{failed\_attempts} và tự chỉnh tham số theo 3 mức:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Lần 1 (nghi lệch độ sâu):} đặt $s = 0.7$, thu hẹp cổng chấp nhận độ sâu từ $[0.30,\; 3.00]$ xuống còn $[0.43,\; 2.10]$.
+    \item \textbf{Lần 2 (nghi nhận nhầm vật):} tăng ngưỡng tin cậy YOLO thêm $+0.1$ (tối đa $0.7$) để lọc bỏ dự đoán yếu.
+    \item \textbf{Lần $\ge 3$:} khôi phục mặc định ($s = 1.0$, $\text{conf} = 0.5$) và nhắc người dùng điều chỉnh góc camera hoặc ánh sáng rồi quét lại.
+\end{itemize}
+
+Toàn bộ các tham số ngưỡng và hằng số điều khiển của chức năng Activity Guide được tổng hợp trong Bảng~\ref{tab:ag_params}.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp các tham số cốt lõi của chức năng Activity Guide}
+\label{tab:ag_params}
+\begin{tabularx}{\textwidth}{l c X}
+\toprule
+\textbf{Tham số} & \textbf{Giá trị mặc định} & \textbf{Ý nghĩa kỹ thuật} \\
+\midrule
+\texttt{CONFIDENCE\_THRESHOLD} & $0.5$ (tối đa $0.7$) & Ngưỡng tin cậy tối thiểu của YOLO26s \\
+\texttt{GUIDANCE\_UPDATE\_INTERVAL\_SEC} & $3\text{ s}$ & Khoảng giãn cách giữa 2 lần phát chỉ dẫn di chuyển \\
+Dead-zone ngang / dọc & $0.05\,W$ / $0.05\,H$ & Vùng chết tránh rung lệnh trái/phải/lên/xuống \\
+Khoảng $R_{\text{depth}}$ dẫn hướng & $[0.4,\; 2.5]$ & Ngoài khoảng này phát lệnh tiến/lùi theo chiều sâu \\
+\texttt{DISTANCE\_THRESHOLD\_PIXELS} & $100\text{ px}$ & Ngưỡng khoảng cách tâm tay--vật trên ảnh 2D \\
+\texttt{OCCLUSION\_IOU\_THRESHOLD} & $0.30$ & Ngưỡng IoU tối thiểu cho điều kiện chạm 2D \\
+Ngưỡng \texttt{OverlapRatio} & $0.40$ & Tỷ lệ diện tích vật bị hộp bàn tay phủ lên \\
+Cổng độ sâu chạm vật ($s=1.0$) & $[0.30,\; 3.00]$ & Khoảng chấp nhận cùng độ sâu (siết còn $[0.43, 2.10]$ khi $s=0.7$) \\
+Mất dấu \& bán kính che khuất & $1.0\text{ s}$ / $150\text{ px}$ & Dự phòng chuyển sang xác nhận khi tay che kín vật \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================== CHUONG 5 ====================
+\chapter{Chức năng Mô tả Khung cảnh theo Yêu cầu}
+
+\section{Động lực cải tiến sang chế độ 1 khung hình theo yêu cầu}
+Ở kiến trúc gốc của AIris, chế độ Mô tả khung cảnh chạy liên tục 5 khung hình liên tiếp qua BLIP để phát hiện chuyển cảnh té ngã và ghi nhật ký gửi email hằng ngày. Khi các tính năng té ngã và email đã được lược bỏ, việc chạy BLIP liên tục 5 khung hình bộc lộ ba nhược điểm lớn: độ trễ tổng hợp cao (15--20 giây mới có một bản tóm tắt), tiêu tốn nhiều tài nguyên CPU/pin, và đọc âm thanh liên tục gây mệt mỏi cho người dùng.
+
+Do đó, phiên bản triển khai đã thiết kế lại hoàn toàn sang chế độ \textbf{Mô tả 1 khung hình theo yêu cầu (On-Demand Single-Frame)}: ở trạng thái bình thường, hệ thống chỉ hiển thị video trực tiếp nhẹ ($\approx 5\text{ FPS}$) mà không chạy AI nền; ngay khi người dùng bấm nút \textit{``Mô tả cảnh này''} hoặc nói lệnh giọng nói (\textit{``mô tả cảnh này''}, \textit{``trước mặt có gì''}), hệ thống mới chụp đúng 1 khung hình hiện tại, phân tích và đọc phản hồi tiếng Việt trong khoảng \textbf{1--3 giây}.
+
+\section{Vai trò bổ trợ giữa YOLO26s, BLIP và Groq LLM}
+Mỗi khung hình yêu cầu mô tả đi qua tổ hợp 3 thành phần có vai trò bổ sung cho nhau (Bảng~\ref{tab:blip_groq}):
+
+\begin{table}[H]
+\centering
+\caption{Phân biệt vai trò giữa YOLO26s, BLIP và Groq LLM trong Scene Description}
+\label{tab:blip_groq}
+\begin{tabularx}{\textwidth}{>{\bfseries}l l X}
+\toprule
+Thành phần & Nơi chạy & Vai trò trên 1 khung hình \\
+\midrule
+YOLO26s & Cục bộ ($\approx 50\text{ ms}$) & Phát hiện danh sách vật thể cụ thể ($\text{conf} \ge 0.45$), ánh xạ sang tên tiếng Việt và xác định vị trí ngang (\textit{bên trái / trước mặt / bên phải}). \\
+BLIP-large & Cục bộ (nạp trễ) & Hiểu ngữ cảnh tổng thể của bức ảnh (ai đang làm gì, ở không gian nào) và sinh câu mô tả thô (caption). \\
+Groq LLM & Cloud (tùy chọn) & Tiếp nhận đồng thời caption BLIP và danh sách vật thể YOLO để tổng hợp thành 1--2 câu \textbf{tiếng Việt tự nhiên, ngắn gọn}; tự động chuyển về bộ ghép câu tiếng Việt cục bộ nếu không có API key. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Cơ chế xử lý và công thức sinh mô tả}
+Khi endpoint \texttt{POST /api/v1/scene-description/describe} được gọi, quy trình gồm 4 bước tuần tự:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Nhận diện vật thể \& vị trí bằng YOLO26s:} Chạy suy luận với ngưỡng $\text{conf} = 0.45$, gộp số lượng các vật trùng tên ở cùng vùng ngang (có xét hướng đảo gương \texttt{facing\_towards\_user}) để tạo chuỗi liệt kê $O_{\text{vi}}$ (ví dụ: \textit{``chai nước ở bên phải, máy tính xách tay ở trước mặt''}).
+    \item \textbf{Sinh mô tả ngữ cảnh bằng BLIP (\texttt{Salesforce/blip-image-captioning-large}):} Mô hình chỉ được nạp trễ (lazy-load) ở lần gọi đầu tiên. Ảnh đầu vào $I$ đổi hệ màu $\text{BGR}\rightarrow\text{RGB}$, mã hóa qua bộ Vision Transformer (ViT) thu được chuỗi đặc trưng thị giác $V = \text{ViT}(I)$, sau đó bộ giải mã ngôn ngữ có cơ chế Cross-Attention sinh tự hồi quy tối đa $L \le 50$ token theo xác suất có điều kiện:
+    \begin{equation}
+        P(w_1, w_2, \dots, w_L \mid I) = \prod_{t=1}^{L} P(w_t \mid w_{<t},\; V), \qquad L \le 50
+    \end{equation}
+    \textbf{Chú thích ký hiệu toán học:}
+    \begin{itemize}
+        \item $I$: khung hình RGB duy nhất vừa được chụp theo yêu cầu;
+        \item $V = \text{ViT}(I)$: tập vector đặc trưng thị giác của ảnh $I$ do bộ mã hóa Vision Transformer trích xuất;
+        \item $w_1, w_2, \dots, w_L$: chuỗi các token ngôn ngữ tạo nên câu mô tả thô (\texttt{raw\_caption});
+        \item $w_t$: token được sinh tại bước thứ $t$; $w_{<t} = (w_1, \dots, w_{t-1})$ là tiền tố các token đã sinh trước đó;
+        \item $P(w_t \mid w_{<t}, V)$: xác suất có điều kiện chọn token $w_t$ dựa trên ngữ cảnh văn bản đã sinh và đặc trưng ảnh $V$ qua tầng Cross-Attention;
+        \item $L \le 50$: độ dài tối đa của câu mô tả tính theo số token.
+    \end{itemize}
+    Chuỗi đầu ra được giải mã thành \texttt{raw\_caption} và dịch nhanh cục bộ sang \texttt{vi\_caption} qua bảng quy tắc cụm từ.
+    \item \textbf{Tổng hợp câu tiếng Việt tự nhiên:}
+    \begin{itemize}
+        \item Nếu có \texttt{GROQ\_API\_KEY}: gửi cả \texttt{raw\_caption} và $O_{\text{vi}}$ tới mô hình \texttt{openai/gpt-oss-120b} với tham số nhiệt độ $\tau = 0.3$ (\texttt{temperature = 0.3}, giữ câu bám sát thực tế, hạn chế suy diễn) và \texttt{max\_tokens = 220} để thu 1--2 câu tiếng Việt dễ nghe.
+        \item Nếu không có API key (hoặc bật cờ \texttt{--noLLM}): kết hợp trực tiếp \texttt{vi\_caption} với danh sách $O_{\text{vi}}$: \textit{``[vi\_caption]. Xung quanh có: [$O_{\text{vi}}$].''}
+    \end{itemize}
+    \item \textbf{Phản hồi và lưu lịch sử:} Vẽ câu mô tả tiếng Việt cùng hộp YOLO lên ảnh chụp để hiển thị trong $3.5\text{ s}$, đọc tự động qua TTS tiếng Việt và lưu bản ghi (kèm thời gian xử lý tính bằng mili-giây) vào tệp \texttt{recordings/scene\_history.json} mã hóa UTF-8 (tối đa 50 bản ghi gần nhất).
+\end{enumerate}
+
+% ==================== CHUONG 6 ====================
+\chapter{Hệ thống Giọng nói và Phần cứng}
+
+\section{Nhận diện giọng nói và điều khiển rảnh tay tiếng Việt (STT)}
+Chế độ rảnh tay (\textit{Voice-Only Mode}) sử dụng Web Speech API cấu hình ngôn ngữ \texttt{vi-VN}, vận hành ở hai trạng thái: \textbf{Chế độ Lệnh (Command Mode)} để lắng nghe lệnh hệ thống liên tục và \textbf{Chế độ Đọc chính tả (Dictation Mode)} khi người dùng đọc tên đồ vật cần tìm. Bộ so khớp lệnh chuẩn hóa chữ thường và hỗ trợ so khớp cả chuỗi không dấu nhằm tăng độ bền trước sai lệch nhận diện giọng nói. Bảng~\ref{tab:voice_cmds} liệt kê các câu lệnh tiếng Việt chính.
+
+\begin{table}[H]
+\centering
+\caption{Bộ câu lệnh điều khiển rảnh tay bằng giọng nói tiếng Việt}
+\label{tab:voice_cmds}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Chức năng} & \textbf{Câu lệnh tiếng Việt hỗ trợ} \\
+\midrule
+Bật / tắt camera & ``bật camera'', ``mở camera'' / ``tắt camera'', ``đóng camera'' \\
+Chuyển chế độ & ``hướng dẫn tìm đồ'', ``tìm đồ'' / ``mô tả khung cảnh'' \\
+Nhập \& tìm đồ vật & ``nhập nhiệm vụ'' $\rightarrow$ đọc tên vật (VD: ``chai nước'') $\rightarrow$ ``bắt đầu tìm'' \\
+Xác nhận chạm vật & ``có'', ``đúng rồi'' / ``không'', ``chưa đúng'' \\
+Mô tả 1 khung hình & ``mô tả cảnh này'', ``trước mặt có gì'', ``xung quanh có gì'', ``mô tả ngay'' \\
+Làm mới micro & ``làm mới'', ``khởi động lại'' \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Tổng hợp giọng đọc tiếng Việt 2 tầng (TTS)}
+Để bảo đảm hệ thống luôn đọc được tiếng Việt rõ ràng trên mọi trình duyệt Windows, cơ chế TTS được thiết kế hai tầng tự động:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Tầng 1 (Ưu tiên -- độ trễ gần 0 ms):} Sử dụng \texttt{window.speechSynthesis} của trình duyệt, tự động tìm và chọn giọng \texttt{vi-VN} có sẵn (chẳng hạn Microsoft HoaiMy / NamMinh trên Microsoft Edge).
+    \item \textbf{Tầng 2 (Dự phòng tự động):} Nếu trình duyệt chưa cài gói giọng tiếng Việt, hệ thống tự động gọi \texttt{POST /api/v1/tts/generate?lang=vi} để máy chủ FastAPI tạo tệp MP3 tiếng Việt bằng \texttt{gTTS} chạy bất đồng bộ trong thread pool và phát trực tiếp qua \texttt{Audio}.
+\end{enumerate}
+
+\section{Thu nhận hình ảnh: Webcam Laptop và mở rộng ESP32-CAM}
+Khối \texttt{CameraService} trừu tượng hóa nguồn ảnh phía sau hàm \texttt{get\_frame()} thống nhất:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Webcam Laptop (mặc định):} Trên Windows ưu tiên backend DirectShow (\texttt{cv2.CAP\_DSHOW}), dùng khóa \texttt{asyncio.Lock} tuần tự hóa lệnh đọc frame để tránh xung đột đa luồng OpenCV và lưu đệm trạng thái \texttt{is\_available()} không mở trùng thiết bị đang chạy.
+    \item \textbf{Mở rộng thiết bị đeo ESP32-CAM (tùy chọn):} Hỗ trợ mô-đun \textbf{AI-Thinker ESP32-CAM (ESP32-S + cảm biến OV2640 2MP)} phát luồng MJPEG qua WiFi tại \texttt{http://<IP>:80/stream}, kết hợp tác vụ đọc nền kèm bộ đệm 2 khung hình (\texttt{deque(maxlen=2)}) để luôn lấy khung hình mới nhất và vỏ in 3D đeo trước ngực. Khi dùng ESP32-CAM đeo ngực, người dùng chỉ cần bỏ chọn cờ đảo gương camera để chuyển đúng hệ quy chiếu tọa độ.
+\end{itemize}
+
+% ==================== CHUONG 7 ====================
+\chapter{Triển khai, Kiểm thử và Đánh giá Hệ thống}
+
+\section{Môi trường triển khai thực tế}
+Hệ thống được cài đặt và kiểm thử trên máy tính Windows với cấu hình phần mềm như Bảng~\ref{tab:env_stack}.
+
+\begin{table}[H]
+\centering
+\caption{Cấu hình môi trường và thư viện triển khai thực tế}
+\label{tab:env_stack}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Thành phần} & \textbf{Phiên bản / Công nghệ sử dụng} \\
+\midrule
+Ngôn ngữ \& Backend & Python 3.11.9, FastAPI 0.115.0, Uvicorn 0.32.0 \\
+Thị giác máy tính & Ultralytics 8.4 (YOLO26s), OpenCV 4.10, MediaPipe 0.10.21, PyTorch, Transformers 4.46 (BLIP-large) \\
+LLM \& Giọng nói & Groq SDK 1.7, gTTS 2.5.1, Whisper-tiny, Web Speech API (\texttt{vi-VN}) \\
+Giao diện Web & Node.js 24, React 19, TypeScript 5.9, Vite 7.2, Tailwind CSS v4 \\
+Thiết bị kiểm thử & Webcam tích hợp laptop ($640\times 480$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kết quả kiểm thử chức năng}
+Các bài kiểm thử đã được thực hiện xác nhận toàn bộ hệ thống hoạt động ổn định:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Khởi tạo mô hình \& kiểm tra sức khỏe (\texttt{/health}):} YOLO26s (\texttt{yolo26s.pt}, $19.5\text{ MB}$) và MediaPipe Hands nạp thành công, webcam laptop mở ổn định ở độ phân giải $640\times 480$.
+    \item \textbf{Loại bỏ hoàn toàn chức năng thừa:} Các đường dẫn cũ liên quan tới email cảnh báo và ngưỡng rủi ro (\texttt{/api/v1/email/*}) đều trả về mã \texttt{404}; không còn tiến trình lịch trình nền \texttt{APScheduler}.
+    \item \textbf{Luồng tìm đồ tiếng Việt:} Ánh xạ chính xác các câu yêu cầu tiếng Việt (``tìm chai nước'', ``tìm điện thoại''...) sang lớp YOLO tương ứng, sinh câu dẫn hướng tiếng Việt rõ ràng và vẽ chữ có dấu không lỗi font trên khung hình video nhờ font hệ thống Windows (\texttt{segoeui.ttf}).
+    \item \textbf{Luồng mô tả 1 khung hình theo yêu cầu:} API \texttt{/api/v1/scene-description/describe} xử lý đúng 1 khung hình kết hợp YOLO26s + BLIP + Groq, lưu lịch sử UTF-8 tại \texttt{scene\_history.json} và biên dịch giao diện TypeScript/Vite sạch lỗi.
+\end{itemize}
+
+\section{Đánh giá ưu điểm và hạn chế}
+\textbf{Ưu điểm:} Kiến trúc gọn nhẹ, chạy ngay được trên laptop phổ thông không cần cảm biến độ sâu; các phép toán dẫn hướng hình học tốn dưới $5\text{ ms}$ mỗi khung hình; chế độ mô tả cảnh 1 khung hình giảm mạnh độ trễ so với phiên bản 5 khung hình liên tục; giao tiếp tiếng Việt tự nhiên và hỗ trợ chế độ rảnh tay.
+
+\textbf{Hạn chế cần lưu ý:}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Giới hạn từ vựng đối tượng:} YOLO26s chỉ nhận diện 80 lớp của tập dữ liệu COCO; các đồ vật đặc thù ngoài danh sách (như lọ thuốc nhỏ, chìa khóa đơn lẻ) chưa được phát hiện trực tiếp.
+    \item \textbf{Giả định của ước lượng độ sâu $R_{\text{depth}}$:} Tỷ số $A_o / A_h$ hoạt động tốt nhất với đồ vật có kích thước tương đương bàn tay (chai nước, điện thoại, cốc, sách). Với vật quá lớn hoặc quá nhỏ, cần dựa thêm vào cơ chế dự phòng che khuất ($d_{\text{last}} < 150\text{ px}$ sau $1.0\text{ s}$).
+    \item \textbf{Điều kiện môi trường:} Độ chính xác nhận diện vật và bàn tay giảm trong môi trường thiếu sáng hoặc khi vật nằm xa camera quá $2\text{ m}$.
+\end{enumerate}
+
+% ==================== CHUONG 8 ====================
+\chapter{Kết luận và Hướng phát triển}
+
+\section{Kết luận}
+Bài tập lớn đã trình bày kiến trúc, cơ sở lý thuyết các mô hình AI, cơ chế hoạt động, cơ sở toán học và kết quả triển khai hệ thống trợ lý thị giác \textbf{AIris} phiên bản tinh gọn hỗ trợ tiếng Việt. Bằng việc kết hợp vòng dẫn hướng kín YOLO26s + BoT-SORT + MediaPipe Hands, chế độ mô tả khung cảnh tức thì 1 khung hình (YOLO26s + BLIP + Groq) và giao diện điều khiển rảnh tay tiếng Việt hai tầng, hệ thống đáp ứng tốt nhu cầu tìm đồ và nhận thức môi trường xung quanh với chi phí phần cứng tối thiểu.
+
+\section{Hướng phát triển tiếp theo}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Triển khai thực địa trên phần cứng đeo:} Nạp firmware cho AI-Thinker ESP32-CAM (nâng độ phân giải từ QVGA lên VGA $640\times 480$ để tăng độ chính xác MediaPipe/YOLO), in vỏ 3D đeo ngực và kết hợp tai nghe Bluetooth không dây.
+    \item \textbf{Mở rộng tập đồ vật nhận diện:} Tích hợp mô hình phát hiện từ vựng mở (như YOLO-World) để người dùng tìm được các vật ngoài 80 lớp COCO (chìa khóa, ví tiền, hộp thuốc).
+    \item \textbf{Cải thiện ước lượng độ sâu:} Thử nghiệm mô hình ước lượng bản đồ độ sâu đơn ảnh nhẹ (như Depth Anything) thay cho tỷ lệ diện tích $A_o / A_h$ nhằm khắc phục sai lệch với các vật thể quá lớn hoặc quá nhỏ.
+\end{itemize}
+
+% ==================== TAI LIEU THAM KHAO ====================
+\begin{thebibliography}{9}
+
+\bibitem{airis_repo}
+Rajin Khan và Saumik Saha Kabbya, \textit{AIris: AI-Powered Vision Assistant for the Visually Impaired}, Kho mã nguồn GitHub, \url{https://github.com/rajin-khan/AIris}, 2025.
+
+\bibitem{ultralytics}
+Ultralytics, \textit{Ultralytics YOLO26 Documentation -- Object Detection and Multi-Object Tracking}, \url{https://docs.ultralytics.com/}, 2025.
+
+\bibitem{zheng2020}
+Z. Zheng, P. Wang, W. Liu, J. Li, R. Ye, và D. Ren, \textit{Distance-IoU Loss: Faster and Better Learning for Bounding Box Regression}, Proceedings of the AAAI Conference on Artificial Intelligence (AAAI), 2020.
+
+\bibitem{botsort}
+N. Aharon, R. Orfaig, và B.-Z. Bobrovsky, \textit{BoT-SORT: Robust Associations Multi-Pedestrian Tracking}, arXiv:2206.14651, 2022.
+
+\bibitem{mediapipe}
+F. Zhang et al., \textit{MediaPipe Hands: On-device Real-time Hand Tracking}, CVPR Workshop on Computer Vision for Augmented and Virtual Reality, 2020.
+
+\bibitem{blip}
+J. Li, D. Li, C. Xiong, và S. Hoi, \textit{BLIP: Bootstrapping Language-Image Pre-training for Unified Vision-Language Understanding and Generation}, ICML, 2022.
+
+\bibitem{dosovitskiy2020}
+A. Dosovitskiy et al., \textit{An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale}, International Conference on Learning Representations (ICLR), 2021.
+
+\bibitem{vaswani2017}
+A. Vaswani et al., \textit{Attention Is All You Need}, Advances in Neural Information Processing Systems (NeurIPS), 2017.
+
+\bibitem{radford2023}
+A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, và I. Sutskever, \textit{Robust Speech Recognition via Large-Scale Weak Supervision}, ICML, 2023.
+
+\end{thebibliography}
+
+\end{document}

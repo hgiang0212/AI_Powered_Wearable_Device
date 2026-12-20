@@ -1,0 +1,64 @@
+# ===========================
+# AIris Project .gitignore
+# ===========================
+
+# OS & Office temporary files
+.DS_Store
+*.DS_Store
+Thumbs.db
+Desktop.ini
+~$*
+
+# Python
+*/__pycache__/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+.venv/
+venv/
+ENV/
+env/
+.eggs/
+*.egg-info/
+*.egg
+
+# Node.js / Frontend build
+node_modules/
+dist/
+.npm
+*.tsbuildinfo
+
+# Environment & Secrets (keep .env.example template only)
+.env
+.env.*
+!.env.example
+AIris-System/backend/.env
+AIris-System/backend/config.yaml
+AIris-System/backend/environment.yml
+
+# IDE & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# ML Model weights (auto-downloaded at runtime)
+*.pt
+*.pth
+*.onnx
+*.h5
+*.pkl
+
+# Logs, Temp & Generated Recordings
+*.log
+*.tmp
+*.temp
+**/recordings/*.json
+**/recordings/*.wav
+**/recordings/*.mp3
