@@ -36,6 +36,14 @@ export type CameraStatus = {
   is_available: boolean;
 };
 
+export type ProximityInfo = {
+  distance_px: number | null;
+  relative_distance: number | null;
+  level: 'none' | 'far' | 'medium' | 'close' | 'very_close' | 'reached';
+  target_visible: boolean;
+  hand_detected: boolean;
+};
+
 export type ProcessFrameResponse = {
   frame: string;
   guidance?: {
@@ -48,6 +56,7 @@ export type ProcessFrameResponse = {
   hand_detected: boolean;
   object_location?: number[];
   hand_location?: number[];
+  proximity?: ProximityInfo;
 };
 
 export type SceneDetectedObject = {

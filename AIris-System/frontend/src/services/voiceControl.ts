@@ -292,6 +292,52 @@ export class VoiceControlService {
     return false;
   }
 
+  private extractDirectFindTarget(transcript: string): string | null {
+    const norm = this.normalizeText(transcript);
+    const normNoAccent = this.stripDiacritics(norm);
+
+    // Exclude mode-switching / control phrases that start with "tìm"
+    const excludedPhrases = [
+      "tim do",
+      "tim do vat",
+      "tim vat",
+      "tim ngay",
+      "tim giup",
+      "tim cho toi",
+      "che do tim do",
+      "huong dan tim do",
+      "bat dau tim",
+    ];
+    if (excludedPhrases.includes(normNoAccent)) {
+      return null;
+    }
+
+    // Match natural Vietnamese search sentences:
+    // "tìm chai nước", "tìm giúp tôi cái cốc", "tìm cho tôi điện thoại", "kiếm cái kính", "lấy giúp chai nước"
+    const patterns = [
+      /^(?:hãy\s+|hay\s+|giúp tôi\s+|giup toi\s+|cho tôi\s+|cho toi\s+)?(?:tìm kiếm|tim kiem|tìm giúp tôi|tim giup toi|tìm giúp|tim giup|tìm cho tôi|tim cho toi|tìm thấy|tim thay|tìm|tim|kiếm giúp tôi|kiem giup toi|kiếm giúp|kiem giup|kiếm|kiem|lấy giúp tôi|lay giup toi|lấy giúp|lay giup|find me|find)\s+(.+)$/i,
+    ];
+
+    for (const regex of patterns) {
+      const match = norm.match(regex);
+      if (match && match[1]) {
+        const candidate = match[1].trim();
+        const candidateNoAccent = this.stripDiacritics(candidate);
+        // Ignore generic placeholders like "đồ", "đồ vật", "vật", "ngay"
+        if (
+          candidate.length >= 2 &&
+          !["do", "do vat", "vat", "ngay", "giup", "cho toi", "kiem"].includes(
+            candidateNoAccent
+          )
+        ) {
+          return candidate;
+        }
+      }
+    }
+
+    return null;
+  }
+
   private notifyCallbacks(command: string, transcript: string): void {
     const callbacksSet = new Set<VoiceCommandCallback>();
     this.commandCallbacks.forEach((cb) => callbacksSet.add(cb));
@@ -327,7 +373,14 @@ export class VoiceControlService {
       return;
     }
 
-    // 1. Mode switching
+    // 1. Direct 1-step object finding: e.g. "tìm chai nước", "tìm giúp điện thoại", "tìm cho tôi cái cốc"
+    const directFindTarget = this.extractDirectFindTarget(transcript);
+    if (directFindTarget) {
+      this.notifyCallbacks("direct_find", directFindTarget);
+      return;
+    }
+
+    // 2. Mode switching
     if (
       this.matchCommand(transcript, [
         "hướng dẫn tìm đồ",
@@ -566,10 +619,11 @@ export class VoiceControlService {
       return false;
     }
 
+    const wasListening = this.isListening;
     this.dictationCallback = onDictation;
     this.isDictationMode = true;
 
-    if (this.isListening) {
+    if (wasListening) {
       this.isListening = false;
       try {
         this.recognition.stop();
@@ -594,10 +648,10 @@ export class VoiceControlService {
       }
     };
 
-    if (!this.isListening) {
+    if (!wasListening) {
       startDictationRecognition();
     } else {
-      setTimeout(startDictationRecognition, 200);
+      setTimeout(startDictationRecognition, 250);
     }
     return true;
   }

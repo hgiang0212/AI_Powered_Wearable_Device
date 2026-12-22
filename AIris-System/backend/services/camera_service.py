@@ -21,6 +21,7 @@ class CameraService:
         self.frame_buffer = deque(maxlen=2)
         self._read_lock = asyncio.Lock()
         self._cached_webcam_available: Optional[bool] = None
+        self.last_error: str = ""
 
     async def set_config(self, source_type: str, ip_address: str = ""):
         """Set camera configuration"""
@@ -31,7 +32,11 @@ class CameraService:
 
     def _open_webcam_sync(self) -> Optional[cv2.VideoCapture]:
         """Open laptop webcam synchronously (prefers DirectShow on Windows for stability)"""
-        backends = [cv2.CAP_DSHOW, cv2.CAP_ANY] if os.name == "nt" else [cv2.CAP_ANY]
+        backends = (
+            [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
+            if os.name == "nt"
+            else [cv2.CAP_ANY]
+        )
         for camera_index in [0, 1, 2]:
             for backend in backends:
                 print(f"Trying webcam index {camera_index} (backend={backend})...")
@@ -41,14 +46,27 @@ class CameraService:
                     continue
 
                 cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-                ret, test_frame = cap.read()
-                if ret and test_frame is not None:
+                # Retry a few reads while camera sensor warms up
+                test_frame = None
+                for _ in range(5):
+                    ret, frame = cap.read()
+                    if ret and frame is not None:
+                        test_frame = frame
+                        break
+                    time.sleep(0.1)
+
+                if test_frame is not None:
                     self.last_frame = test_frame
                     self.last_timestamp = time.time()
+                    self.last_error = ""
                     print(f"Successfully connected to webcam {camera_index}")
                     return cap
 
                 cap.release()
+        self.last_error = (
+            "Không mở được webcam laptop (index 0–2). "
+            "Hãy kiểm tra xem webcam có đang bị ứng dụng khác (Zoom, Meet, Camera...) chiếm dụng không."
+        )
         return None
 
     async def start(self) -> bool:
@@ -60,6 +78,10 @@ class CameraService:
 
         if self.source_type == "esp32":
             if not self.ip_address:
+                self.last_error = (
+                    "Đang chọn chế độ ESP32-CAM nhưng chưa nhập địa chỉ IP. "
+                    "Hãy mở Cài đặt (biểu tượng bánh răng) để chọn Webcam Laptop hoặc nhập IP ESP32-CAM."
+                )
                 print("ESP32 IP not set")
                 return False
 
@@ -79,16 +101,20 @@ class CameraService:
                         self.frame_buffer.clear()
                         self.last_frame = test_frame
                         self.last_timestamp = time.time()
+                        self.last_error = ""
                         print("Successfully connected to ESP32 stream")
                         asyncio.create_task(self._esp32_frame_reader())
                         return True
                     else:
+                        self.last_error = f"Đã kết nối {stream_url} nhưng không đọc được khung hình từ ESP32-CAM."
                         print("Connected to stream but failed to read frame")
                         self.vid_cap.release()
                         self.vid_cap = None
                 else:
+                    self.last_error = f"Không kết nối được luồng ESP32-CAM tại {stream_url}. Hãy kiểm tra WiFi/IP hoặc chuyển về Webcam Laptop."
                     print("Failed to open ESP32 stream")
             except Exception as e:
+                self.last_error = f"Lỗi kết nối ESP32-CAM ({stream_url}): {e}"
                 print(f"Error connecting to ESP32: {e}")
                 if self.vid_cap:
                     self.vid_cap.release()

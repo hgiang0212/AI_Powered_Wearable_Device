@@ -155,7 +155,12 @@ async def start_camera():
         if success:
             return {"status": "success", "message": "Camera started"}
         else:
-            raise HTTPException(status_code=500, detail="Failed to start camera")
+            raise HTTPException(
+                status_code=500,
+                detail=camera_service.last_error or "Không thể bật camera.",
+            )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -308,7 +313,10 @@ async def process_activity_frame():
             "stage": result.get("stage"),
             "instruction": result.get("instruction"),
             "detected_objects": result.get("detected_objects", []),
-            "hand_detected": result.get("hand_detected", False)
+            "hand_detected": result.get("hand_detected", False),
+            "object_location": result.get("object_location"),
+            "hand_location": result.get("hand_location"),
+            "proximity": result.get("proximity"),
         }
     except HTTPException:
         raise

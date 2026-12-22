@@ -178,8 +178,11 @@ class ActivityGuideService:
         if self.ablation.any_active():
             print(f"⚠️  Activity Guide ablation: {self.ablation.describe()}")
 
-        # Constants
-        self.CONFIDENCE_THRESHOLD = 0.5
+        # Constants (hysteresis thresholds + anti-flicker grace period)
+        self.DEFAULT_CONFIDENCE_THRESHOLD = 0.30
+        self.CONFIDENCE_THRESHOLD = self.DEFAULT_CONFIDENCE_THRESHOLD
+        self.TRACKING_CONFIDENCE_THRESHOLD = 0.22
+        self.OBJECT_LOST_GRACE_SEC = 2.5
         self.DISTANCE_THRESHOLD_PIXELS = 100
         self.OCCLUSION_IOU_THRESHOLD = 0.3
         self.GUIDANCE_UPDATE_INTERVAL_SEC = 3
@@ -253,7 +256,7 @@ class ActivityGuideService:
 
         self.failed_attempts = 0
         self.last_failed_reason = None
-        self.CONFIDENCE_THRESHOLD = 0.5
+        self.CONFIDENCE_THRESHOLD = self.DEFAULT_CONFIDENCE_THRESHOLD
         if hasattr(self, "DEPTH_STRICTNESS_MULTIPLIER"):
             del self.DEPTH_STRICTNESS_MULTIPLIER
 
@@ -388,12 +391,14 @@ class ActivityGuideService:
             }
 
         device = self.model_service.get_yolo_device()
+        inference_conf = min(self.CONFIDENCE_THRESHOLD, self.TRACKING_CONFIDENCE_THRESHOLD)
 
+        yolo_results = None
         try:
             yolo_results = yolo_model.track(
                 frame,
                 persist=True,
-                conf=self.CONFIDENCE_THRESHOLD,
+                conf=inference_conf,
                 verbose=False,
                 device=device,
                 tracker="botsort.yaml",
@@ -404,7 +409,7 @@ class ActivityGuideService:
             try:
                 yolo_results = yolo_model.predict(
                     frame,
-                    conf=self.CONFIDENCE_THRESHOLD,
+                    conf=inference_conf,
                     verbose=False,
                     device=device,
                 )
@@ -441,17 +446,118 @@ class ActivityGuideService:
                 print(f"Error processing hand detection: {e}")
                 detected_hands = []
 
-        detected_objects = {}
-        if yolo_results[0].boxes is not None and len(yolo_results[0].boxes) > 0:
-            for box, cls in zip(yolo_results[0].boxes.xyxy, yolo_results[0].boxes.cls):
-                obj_name = yolo_model.names[int(cls)]
-                detected_objects[obj_name] = box.cpu().numpy().tolist()
+        # Collect all candidate detections with confidence, picking the best box per class
+        # (closest to tracked location if already locked, otherwise highest confidence)
+        detected_objects: Dict[str, List[float]] = {}
+        detected_objects_conf: Dict[str, float] = {}
+        target_candidates: List[Tuple[str, List[float], float]] = []
+
+        if yolo_results is not None and yolo_results[0].boxes is not None and len(yolo_results[0].boxes) > 0:
+            boxes_xyxy = yolo_results[0].boxes.xyxy
+            boxes_cls = yolo_results[0].boxes.cls
+            boxes_conf = yolo_results[0].boxes.conf
+            for box_t, cls_t, conf_t in zip(boxes_xyxy, boxes_cls, boxes_conf):
+                obj_name = yolo_model.names[int(cls_t)]
+                box_list = box_t.cpu().numpy().tolist()
+                conf_val = float(conf_t.item())
+
+                # Require normal threshold for initial finding, allow lower continuation threshold while tracking
+                is_target = obj_name in self.target_objects
+                min_conf = (
+                    self.TRACKING_CONFIDENCE_THRESHOLD
+                    if (is_target and self.guidance_stage == "GUIDING_TO_PICKUP" and self.found_object_location is not None)
+                    else self.CONFIDENCE_THRESHOLD
+                )
+                if conf_val < min_conf:
+                    continue
+
+                if is_target:
+                    target_candidates.append((obj_name, box_list, conf_val))
+
+                if obj_name not in detected_objects or conf_val > detected_objects_conf.get(obj_name, -1.0):
+                    detected_objects[obj_name] = box_list
+                    detected_objects_conf[obj_name] = conf_val
+
+        # Pick best target candidate on EVERY frame so 1-2 frame flickers never reset tracking
+        target_visible_this_frame = False
+        if target_candidates:
+            if self.found_object_location is not None:
+                prev_center = np.array(self._get_box_center(self.found_object_location))
+                best_name, best_box, _ = min(
+                    target_candidates,
+                    key=lambda item: float(np.linalg.norm(prev_center - np.array(self._get_box_center(item[1]))))
+                    - item[2] * 30.0,
+                )
+                # Mild EMA smoothing (65% new + 35% previous) to stabilize box jitter
+                smoothed_box = [
+                    0.65 * best_box[i] + 0.35 * self.found_object_location[i]
+                    for i in range(4)
+                ]
+                self.found_object_location = smoothed_box
+                detected_objects[best_name] = smoothed_box
+            else:
+                best_name, best_box, _ = max(target_candidates, key=lambda item: item[2])
+                detected_objects[best_name] = best_box
+            self.object_last_seen_time = time.time()
+            self.object_disappeared_notified = False
+            target_visible_this_frame = True
+
+        # Compute real-time proximity metrics on EVERY frame (for live audio sonar beeps + instant reach trigger)
+        proximity_info: Dict[str, Any] = {
+            "distance_px": None,
+            "relative_distance": None,
+            "level": "none",
+            "target_visible": target_visible_this_frame,
+            "hand_detected": len(detected_hands) > 0,
+        }
+        instant_trigger = False
+
+        if self.guidance_stage == "FINDING_OBJECT" and target_visible_this_frame:
+            # Lock onto target immediately as soon as seen on ANY frame (no 3s delay!)
+            instant_trigger = True
+
+        if (
+            self.guidance_stage == "GUIDING_TO_PICKUP"
+            and self.found_object_location is not None
+            and detected_hands
+        ):
+            target_center = self._get_box_center(self.found_object_location)
+            closest_hand = min(
+                detected_hands,
+                key=lambda h_item: np.linalg.norm(
+                    np.array(target_center) - np.array(self._get_box_center(h_item["box"]))
+                ),
+            )
+            reached_now, dist_now, _, _ = self._is_hand_at_object(
+                closest_hand["box"], self.found_object_location, frame.shape
+            )
+            frame_w = max(frame.shape[1], 1)
+            rel_dist = float(dist_now / frame_w)
+
+            if reached_now:
+                prox_level = "reached"
+                self.guidance_stage = self.next_stage_after_guiding or "CONFIRMING_PICKUP"
+            elif rel_dist < 0.10:
+                prox_level = "very_close"
+            elif rel_dist < 0.18:
+                prox_level = "close"
+            elif rel_dist < 0.30:
+                prox_level = "medium"
+            else:
+                prox_level = "far"
+
+            proximity_info = {
+                "distance_px": round(float(dist_now), 1),
+                "relative_distance": round(rel_dist, 4),
+                "level": prox_level,
+                "target_visible": target_visible_this_frame,
+                "hand_detected": True,
+            }
 
         should_update = (
-            time.time() - self.last_guidance_time > self.GUIDANCE_UPDATE_INTERVAL_SEC
-            and self.guidance_stage not in ["IDLE", "DONE", "AWAITING_FEEDBACK"]
+            (instant_trigger or (time.time() - self.last_guidance_time > self.GUIDANCE_UPDATE_INTERVAL_SEC))
+            and self.guidance_stage not in ["IDLE", "DONE", "AWAITING_FEEDBACK", "CONFIRMING_PICKUP", "VERIFYING_OBJECT"]
             and len(self.target_objects) > 0
-            and self.guidance_stage != "IDLE"
         )
 
         if should_update:
@@ -471,14 +577,17 @@ class ActivityGuideService:
                 print("✓ Hand reached object! Transitioning to AWAITING_FEEDBACK stage.")
                 self._update_instruction(confirmation_text)
                 self.guidance_stage = "AWAITING_FEEDBACK"
+                proximity_info["level"] = "reached"
 
         if self.found_object_location and self.guidance_stage == "GUIDING_TO_PICKUP":
             box = self.found_object_location
+            # Solid yellow when detected on this frame, amber/orange when held during brief flicker grace period
+            box_color = (0, 255, 255) if target_visible_this_frame else (0, 165, 255)
             cv2.rectangle(
                 annotated_frame,
                 (int(box[0]), int(box[1])),
                 (int(box[2]), int(box[3])),
-                (0, 255, 255),
+                box_color,
                 3,
             )
 
@@ -501,6 +610,7 @@ class ActivityGuideService:
             "hand_detected": len(detected_hands) > 0,
             "object_location": self.found_object_location,
             "hand_location": detected_hands[0]["box"] if detected_hands else None,
+            "proximity": proximity_info,
         }
 
     async def _update_guidance(
@@ -618,23 +728,30 @@ class ActivityGuideService:
                     self.guidance_stage = self.next_stage_after_guiding
                 elif not object_still_visible and self.object_last_seen_time is not None:
                     time_since_disappeared = time.time() - self.object_last_seen_time
-                    if time_since_disappeared > 1.0:
-                        if not self.object_disappeared_notified:
-                            hand_center = self._get_box_center(closest_hand["box"])
-                            last_object_center = self._get_box_center(target_box)
-                            dist_to_last_location = self._calculate_distance(
-                                hand_center, last_object_center
-                            )
+                    hand_center = self._get_box_center(closest_hand["box"])
+                    last_object_center = self._get_box_center(target_box)
+                    dist_to_last_location = self._calculate_distance(
+                        hand_center, last_object_center
+                    )
 
-                            if dist_to_last_location < self.DISTANCE_THRESHOLD_PIXELS * 1.5:
-                                self.guidance_stage = self.next_stage_after_guiding
-                                self.object_disappeared_notified = False
-                            else:
-                                self._update_instruction(
-                                    f"Tôi không còn thấy {target_vi}. Nếu bạn đã cầm được thì tuyệt vời, "
-                                    "nếu chưa hãy quét lại khu vực xung quanh."
-                                )
-                                self.object_disappeared_notified = True
+                    if time_since_disappeared > 1.0 and dist_to_last_location < self.DISTANCE_THRESHOLD_PIXELS * 1.5:
+                        # Hand likely occluded the object right on top of it
+                        self.guidance_stage = self.next_stage_after_guiding
+                        self.object_disappeared_notified = False
+                    elif time_since_disappeared > self.OBJECT_LOST_GRACE_SEC:
+                        # Genuinely lost for > 2.5 seconds (not a 1-2 frame flicker)
+                        if not self.object_disappeared_notified:
+                            self._update_instruction(
+                                f"Tôi không còn thấy {target_vi}. Nếu bạn đã cầm được thì tuyệt vời, "
+                                "nếu chưa hãy quét lại khu vực xung quanh."
+                            )
+                            self.object_disappeared_notified = True
+                    else:
+                        # Brief flicker (< 2.5s): keep guiding smoothly using last known location!
+                        guidance = self._generate_rule_based_guidance(
+                            closest_hand["box"], target_box, target_vi, distance, frame.shape
+                        )
+                        self._update_instruction(guidance)
                 else:
                     if object_still_visible:
                         self.object_last_seen_time = time.time()
@@ -883,7 +1000,7 @@ class ActivityGuideService:
                     "Hãy xoay nhẹ camera hoặc đặt vật vào vị trí sáng và dễ thấy hơn, tôi đang quét lại."
                 )
                 self.last_failed_reason = "unknown"
-                self.CONFIDENCE_THRESHOLD = 0.5
+                self.CONFIDENCE_THRESHOLD = self.DEFAULT_CONFIDENCE_THRESHOLD
                 if hasattr(self, "DEPTH_STRICTNESS_MULTIPLIER"):
                     del self.DEPTH_STRICTNESS_MULTIPLIER
 
@@ -926,6 +1043,6 @@ class ActivityGuideService:
         self.object_disappeared_notified = False
         self.failed_attempts = 0
         self.last_failed_reason = None
-        self.CONFIDENCE_THRESHOLD = 0.5
+        self.CONFIDENCE_THRESHOLD = self.DEFAULT_CONFIDENCE_THRESHOLD
         if hasattr(self, "DEPTH_STRICTNESS_MULTIPLIER"):
             del self.DEPTH_STRICTNESS_MULTIPLIER

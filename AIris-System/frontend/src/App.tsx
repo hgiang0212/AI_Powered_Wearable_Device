@@ -25,6 +25,7 @@ function App() {
     return (saved === "esp32" ? "esp32" : "local") as CameraSource;
   });
   const [voiceOnlyMode, setVoiceOnlyMode] = useState(false); // Always default to OFF
+  const [pendingVoiceTask, setPendingVoiceTask] = useState<string | null>(null);
   const [currentTranscription, setCurrentTranscription] = useState<{
     type: "user" | "system" | "refresh";
     text: string;
@@ -131,6 +132,14 @@ function App() {
           }
           break;
 
+        case "direct_find":
+          // If user says "tìm chai nước" while on Scene Description, switch to Activity Guide and queue it
+          if (mode !== "Activity Guide") {
+            setPendingVoiceTask(transcript);
+            setMode("Activity Guide");
+          }
+          break;
+
         case "camera_on":
           console.log(`[App] Processing camera_on command`);
           if (!cameraOn && cameraButtonRef.current) {
@@ -213,6 +222,7 @@ function App() {
     try {
       const status = await apiClient.getCameraStatus();
       setCameraStatus(status);
+      setCameraOn(Boolean(status.is_running));
     } catch (error) {
       console.error("Failed to check camera status:", error);
     }
@@ -256,9 +266,18 @@ function App() {
           };
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to toggle camera:", error);
-      alert("Failed to toggle camera. Please check your camera permissions.");
+      const isNetworkError =
+        !error?.response ||
+        error?.code === "ERR_NETWORK" ||
+        String(error?.message || "").includes("Network Error");
+      const detail =
+        error?.response?.data?.detail ||
+        (isNetworkError
+          ? "Không kết nối được máy chủ Backend (http://localhost:8000). Hãy khởi chạy lại Backend (python main.py) rồi thử lại."
+          : "Không thể bật/tắt camera. Hãy kiểm tra cài đặt nguồn camera (Webcam Laptop / ESP32-CAM) và quyền truy cập camera.");
+      alert(detail);
       // Audio cue for error (only in voice-only mode)
       if (voiceOnlyMode) {
         const now = Date.now();
@@ -414,7 +433,12 @@ function App() {
       {/* Main Content */}
       <main className="flex-1 overflow-hidden">
         {mode === "Activity Guide" ? (
-          <ActivityGuide cameraOn={cameraOn} voiceOnlyMode={voiceOnlyMode} />
+          <ActivityGuide
+            cameraOn={cameraOn}
+            voiceOnlyMode={voiceOnlyMode}
+            pendingVoiceTask={pendingVoiceTask}
+            onPendingVoiceTaskHandled={() => setPendingVoiceTask(null)}
+          />
         ) : (
           <SceneDescription cameraOn={cameraOn} voiceOnlyMode={voiceOnlyMode} />
         )}
