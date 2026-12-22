@@ -174,6 +174,7 @@ export const apiClient = {
   async generateSpeech(text: string, lang: string = 'vi'): Promise<{ audio_base64: string; duration: number }> {
     const response = await client.post('/api/v1/tts/generate', null, {
       params: { text, lang },
+      timeout: 4500,
     });
     return response.data;
   },

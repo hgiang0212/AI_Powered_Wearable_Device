@@ -188,12 +188,13 @@ class ActivityGuideService:
         self.GUIDANCE_UPDATE_INTERVAL_SEC = 3
         self.POST_SPEECH_DELAY_SEC = 3
 
-        # Font path
+        # Font path (cached once for high FPS)
         self.FONT_PATH = os.path.join(os.path.dirname(__file__), "..", "RobotoCondensed-Regular.ttf")
         if not os.path.exists(self.FONT_PATH):
             self.FONT_PATH = os.path.join(
                 os.path.dirname(__file__), "..", "..", "Merged_System", "RobotoCondensed-Regular.ttf"
             )
+        self._cached_font = load_font(self.FONT_PATH, size=22)
 
         # Object aliases
         self.OBJECT_ALIASES = {
@@ -591,9 +592,8 @@ class ActivityGuideService:
                 3,
             )
 
-        custom_font = load_font(self.FONT_PATH, size=22)
         annotated_frame = draw_guidance_on_frame(
-            annotated_frame, self.current_instruction, custom_font
+            annotated_frame, self.current_instruction, self._cached_font
         )
 
         return {

@@ -297,13 +297,13 @@ async def process_activity_frame():
             processed_frame = frame
         
         try:
-            _, buffer = cv2.imencode('.jpg', processed_frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            _, buffer = cv2.imencode('.jpg', processed_frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
             frame_bytes = buffer.tobytes()
             frame_base64 = base64.b64encode(frame_bytes).decode()
         except Exception as e:
             print(f"Error encoding frame: {e}")
             # Fallback: encode original frame
-            _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
             frame_bytes = buffer.tobytes()
             frame_base64 = base64.b64encode(frame_bytes).decode()
         

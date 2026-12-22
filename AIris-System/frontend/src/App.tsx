@@ -3,9 +3,14 @@ import { Camera, CameraOff, Settings, Mic, MicOff } from "lucide-react";
 import ActivityGuide from "./components/ActivityGuide";
 import SceneDescription from "./components/SceneDescription";
 import HardwareSettings from "./components/HardwareSettings";
-import TranscriptionBubble from "./components/TranscriptionBubble";
+import TranscriptionBubble, {
+  type TranscriptionPayload,
+} from "./components/TranscriptionBubble";
 import { apiClient } from "./services/api";
-import { getVoiceControlService } from "./services/voiceControl";
+import {
+  getVoiceControlService,
+  type MicActivityState,
+} from "./services/voiceControl";
 import { generateWelcomeMessage } from "./utils/welcomeMessages";
 
 type Mode = "Activity Guide" | "Scene Description";
@@ -26,11 +31,17 @@ function App() {
   });
   const [voiceOnlyMode, setVoiceOnlyMode] = useState(false); // Always default to OFF
   const [pendingVoiceTask, setPendingVoiceTask] = useState<string | null>(null);
-  const [currentTranscription, setCurrentTranscription] = useState<{
-    type: "user" | "system" | "refresh";
-    text: string;
-  } | null>(null);
+  const [currentTranscription, setCurrentTranscription] =
+    useState<TranscriptionPayload | null>(null);
+  const [micActivity, setMicActivity] = useState<MicActivityState>({
+    isListening: false,
+    isSpeechDetected: false,
+    isSpeaking: false,
+    audioLevel: 0,
+  });
   const voiceControlRef = useRef(getVoiceControlService());
+  const modeRef = useRef<Mode>(mode);
+  const cameraOnRef = useRef<boolean>(cameraOn);
   const modeButtonRefs = {
     "Activity Guide": useRef<HTMLButtonElement>(null),
     "Scene Description": useRef<HTMLButtonElement>(null),
@@ -58,10 +69,43 @@ function App() {
     localStorage.setItem("airis-camera-source", cameraSource);
   }, [cameraSource]);
 
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  useEffect(() => {
+    cameraOnRef.current = cameraOn;
+  }, [cameraOn]);
+
+  // Always subscribe to live transcriptions and real-time mic activity (works in both Voice-Only and normal Mic dictation)
+  useEffect(() => {
+    const voiceControl = voiceControlRef.current;
+    const unregisterTranscription = voiceControl.registerTranscriptionCallback(
+      (type, text, isInterim = false) => {
+        setCurrentTranscription({
+          type,
+          text,
+          isInterim,
+          timestamp: Date.now(),
+        });
+      }
+    );
+    const unregisterMicActivity = voiceControl.registerMicActivityCallback(
+      (state) => {
+        setMicActivity(state);
+      }
+    );
+
+    return () => {
+      unregisterTranscription();
+      unregisterMicActivity();
+    };
+  }, []);
+
   // Note: Voice-only mode always defaults to OFF and is not persisted to localStorage
   // This ensures a clean state on every page load
 
-  // Voice control setup - only active when voiceOnlyMode is ON
+  // Voice control setup - only depends on voiceOnlyMode so mic NEVER restarts on mode/camera changes
   useEffect(() => {
     const voiceControl = voiceControlRef.current;
 
@@ -72,27 +116,24 @@ function App() {
       );
       voiceControl.stopListening();
       voiceControl.stopSpeaking();
+      setCurrentTranscription(null);
       return;
     }
 
-    // Voice-only mode is ON - start listening
+    // Voice-only mode is ON - start real-time listening
     console.log(
-      `[App] Starting voice control listening. Mode: ${mode}, Camera: ${cameraOn}`
-    );
-
-    // Register transcription callback for live transcription display
-    const unregisterTranscription = voiceControl.registerTranscriptionCallback(
-      (type, text) => {
-        setCurrentTranscription({ type, text });
-      }
+      `[App] Starting voice control listening. Mode: ${modeRef.current}, Camera: ${cameraOnRef.current}`
     );
 
     voiceControl.startListening((command, transcript) => {
+      const currentMode = modeRef.current;
+      const isCamOn = cameraOnRef.current;
+
       console.log(
         `[App] Voice command received: ${command} - "${transcript}"`,
         {
-          mode,
-          cameraOn,
+          mode: currentMode,
+          cameraOn: isCamOn,
           hasActivityGuideButton: !!modeButtonRefs["Activity Guide"].current,
           hasSceneDescriptionButton:
             !!modeButtonRefs["Scene Description"].current,
@@ -105,36 +146,26 @@ function App() {
           console.log(`[App] Processing switch_mode command`);
           if (transcript.includes("activity guide")) {
             if (
-              mode !== "Activity Guide" &&
+              currentMode !== "Activity Guide" &&
               modeButtonRefs["Activity Guide"].current
             ) {
               console.log(`[App] Switching to Activity Guide mode`);
               modeButtonRefs["Activity Guide"].current?.click();
-            } else {
-              console.log(`[App] Cannot switch to Activity Guide:`, {
-                currentMode: mode,
-                hasButton: !!modeButtonRefs["Activity Guide"].current,
-              });
             }
           } else if (transcript.includes("scene description")) {
             if (
-              mode !== "Scene Description" &&
+              currentMode !== "Scene Description" &&
               modeButtonRefs["Scene Description"].current
             ) {
               console.log(`[App] Switching to Scene Description mode`);
               modeButtonRefs["Scene Description"].current?.click();
-            } else {
-              console.log(`[App] Cannot switch to Scene Description:`, {
-                currentMode: mode,
-                hasButton: !!modeButtonRefs["Scene Description"].current,
-              });
             }
           }
           break;
 
         case "direct_find":
           // If user says "tìm chai nước" while on Scene Description, switch to Activity Guide and queue it
-          if (mode !== "Activity Guide") {
+          if (currentMode !== "Activity Guide") {
             setPendingVoiceTask(transcript);
             setMode("Activity Guide");
           }
@@ -142,27 +173,17 @@ function App() {
 
         case "camera_on":
           console.log(`[App] Processing camera_on command`);
-          if (!cameraOn && cameraButtonRef.current) {
+          if (!isCamOn && cameraButtonRef.current) {
             console.log(`[App] Turning camera on`);
             cameraButtonRef.current.click();
-          } else {
-            console.log(`[App] Cannot turn camera on:`, {
-              cameraOn,
-              hasButton: !!cameraButtonRef.current,
-            });
           }
           break;
 
         case "camera_off":
           console.log(`[App] Processing camera_off command`);
-          if (cameraOn && cameraButtonRef.current) {
+          if (isCamOn && cameraButtonRef.current) {
             console.log(`[App] Turning camera off`);
             cameraButtonRef.current.click();
-          } else {
-            console.log(`[App] Cannot turn camera off:`, {
-              cameraOn,
-              hasButton: !!cameraButtonRef.current,
-            });
           }
           break;
 
@@ -174,10 +195,9 @@ function App() {
     return () => {
       // Cleanup: stop listening when voice-only mode is disabled or component unmounts
       voiceControl.stopListening();
-      unregisterTranscription();
       setCurrentTranscription(null);
     };
-  }, [voiceOnlyMode, mode, cameraOn]);
+  }, [voiceOnlyMode]);
 
   // Announce mode changes in voice-only mode
   useEffect(() => {
@@ -303,6 +323,7 @@ function App() {
         <TranscriptionBubble
           voiceOnlyMode={voiceOnlyMode}
           transcription={currentTranscription}
+          micActivity={micActivity}
         />
 
         <div className="flex items-center space-x-4 md:space-x-6">
@@ -316,7 +337,7 @@ function App() {
                 // Mark interaction FIRST, then speak
                 voiceControlRef.current.markUserInteracted();
 
-                // Speak warm, time-aware welcome message after a short delay
+                // Speak warm, time-aware welcome message quickly
                 setTimeout(() => {
                   const welcomeMessage = generateWelcomeMessage({
                     mode,
@@ -328,7 +349,7 @@ function App() {
                     welcomeMessage
                   );
                   voiceControlRef.current.speakText(welcomeMessage, false);
-                }, 500); // Delay to ensure everything is initialized
+                }, 150);
               } else {
                 // When disabling, stop all voice/TTS activity
                 voiceControlRef.current.stopListening();

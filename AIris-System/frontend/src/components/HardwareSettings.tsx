@@ -9,8 +9,12 @@ import {
   Loader2,
   Laptop,
   Cpu,
+  Headphones,
+  RefreshCw,
+  Volume2,
 } from "lucide-react";
 import { apiClient } from "../services/api";
+import { getVoiceControlService } from "../services/voiceControl";
 
 interface HardwareSettingsProps {
   isOpen: boolean;
@@ -37,6 +41,39 @@ export default function HardwareSettings({
     type: "success" | "error" | null;
     message: string;
   }>({ type: null, message: "" });
+  const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
+  const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
+  const [selectedSpeakerId, setSelectedSpeakerId] = useState<string>(() =>
+    getVoiceControlService().getSpeakerDevice()
+  );
+  const [useHtmlAudio, setUseHtmlAudio] = useState<boolean>(() =>
+    getVoiceControlService().getUseHtmlAudio()
+  );
+  const [isScanningAudio, setIsScanningAudio] = useState(false);
+
+  const scanAudioDevices = async (requestPermission: boolean = false) => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    setIsScanningAudio(true);
+    try {
+      if (requestPermission && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      }
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      setAudioInputs(devices.filter((d) => d.kind === "audioinput"));
+      setAudioOutputs(devices.filter((d) => d.kind === "audiooutput"));
+    } catch (err) {
+      console.warn("Could not enumerate audio devices:", err);
+    } finally {
+      setIsScanningAudio(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      scanAudioDevices(false);
+    }
+  }, [isOpen]);
 
   // Auto-configure webcam when switching to local mode
   useEffect(() => {
@@ -366,6 +403,101 @@ export default function HardwareSettings({
               )}
             </div>
           )}
+
+          {/* Bluetooth E13 Audio & Microphone Diagnostics */}
+          <div className="space-y-3 pt-4 border-t border-dark-border">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium text-dark-text-secondary uppercase tracking-wider flex items-center gap-2">
+                <Headphones className="w-4 h-4 text-brand-gold" />
+                <span>Âm thanh & Kính Bluetooth E13</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => scanAudioDevices(true)}
+                disabled={isScanningAudio}
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg border border-dark-border text-dark-text-secondary hover:text-brand-gold hover:border-brand-gold transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isScanningAudio ? "animate-spin" : ""}`} />
+                <span>Quét thiết bị</span>
+              </button>
+            </div>
+
+            <div className="p-3.5 bg-dark-bg rounded-xl border border-dark-border space-y-3 text-xs">
+              {(() => {
+                const e13Mic = audioInputs.find((d) => /e13|bluetooth|hands-free|headset/i.test(d.label));
+                const e13Speaker = audioOutputs.find((d) => /e13|bluetooth|hands-free|headset/i.test(d.label));
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-dark-text-secondary">Mic Bluetooth / E13:</span>
+                      <span className={e13Mic ? "text-green-400 font-medium truncate max-w-[260px]" : "text-yellow-400"}>
+                        {e13Mic ? `✓ ${e13Mic.label}` : "Chưa thấy (bấm Quét thiết bị để cấp quyền)"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-dark-text-secondary">Loa Bluetooth / E13:</span>
+                      <span className={e13Speaker ? "text-green-400 font-medium truncate max-w-[260px]" : "text-yellow-400"}>
+                        {e13Speaker ? `✓ ${e13Speaker.label}` : "Chưa thấy (bấm Quét thiết bị)"}
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
+
+              {/* Explicit speaker output selector (uses HTML5 Audio setSinkId like YouTube) */}
+              <div className="space-y-1.5 pt-2 border-t border-dark-border/60">
+                <label className="text-dark-text-secondary font-medium">
+                  Chọn loa phát chỉ dẫn (nên chọn E13):
+                </label>
+                <select
+                  value={selectedSpeakerId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedSpeakerId(id);
+                    getVoiceControlService().setSpeakerDevice(id);
+                  }}
+                  className="w-full px-3 py-2 bg-dark-surface border border-dark-border rounded-lg text-dark-text-primary focus:outline-none focus:border-brand-gold"
+                >
+                  <option value="">Mặc định của trình duyệt (giống YouTube)</option>
+                  {audioOutputs.map((dev) => (
+                    <option key={dev.deviceId} value={dev.deviceId}>
+                      {dev.label || `Loa (${dev.deviceId.slice(0, 8)})`}
+                    </option>
+                  ))}
+                </select>
+                <label className="flex items-center gap-2 text-dark-text-secondary cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={useHtmlAudio}
+                    onChange={(e) => {
+                      setUseHtmlAudio(e.target.checked);
+                      getVoiceControlService().setUseHtmlAudio(e.target.checked);
+                    }}
+                    className="w-3.5 h-3.5 rounded border-dark-border bg-dark-surface text-brand-gold"
+                  />
+                  <span>Phát qua luồng HTML5 Audio (giống YouTube — sửa lỗi mất tiếng E13)</span>
+                </label>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between gap-2 border-t border-dark-border/60">
+                <span className="text-dark-text-secondary leading-snug">
+                  Nếu vừa bật micro vừa nghe trên E13, hãy chọn <b>E13 Hands-Free</b> trong Windows Sound.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const vc = getVoiceControlService();
+                    vc.markUserInteracted();
+                    vc.speakText("Xin chào, kết nối âm thanh kính Bluetooth E13 đã sẵn sàng.", true);
+                  }}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-gold/15 border border-brand-gold/50 text-brand-gold hover:bg-brand-gold/25 transition-colors font-medium"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Test loa E13</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

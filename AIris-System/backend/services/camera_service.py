@@ -6,6 +6,7 @@ import cv2
 import asyncio
 import os
 import time
+import threading
 from collections import deque
 from typing import Optional
 
@@ -18,7 +19,15 @@ class CameraService:
         self.last_timestamp: Optional[float] = None
         self.source_type = "webcam"  # Default: laptop webcam
         self.ip_address = ""
-        self.frame_buffer = deque(maxlen=2)
+        # Default 90° clockwise (xoay phải 90°) for horizontal ESP32-S3 glass mount; override via ESP32_ROTATE_DEG (0/90/180/270)
+        try:
+            self.esp32_rotate_deg = int(os.getenv("ESP32_ROTATE_DEG", "90")) % 360
+        except ValueError:
+            self.esp32_rotate_deg = 90
+        self.frame_buffer = deque(maxlen=1)
+        self._frame_lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._reader_thread: Optional[threading.Thread] = None
         self._read_lock = asyncio.Lock()
         self._cached_webcam_available: Optional[bool] = None
         self.last_error: str = ""
@@ -45,6 +54,10 @@ class CameraService:
                     cap.release()
                     continue
 
+                cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                cap.set(cv2.CAP_PROP_FPS, 30)
                 cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
                 # Retry a few reads while camera sensor warms up
                 test_frame = None
@@ -56,8 +69,9 @@ class CameraService:
                     time.sleep(0.1)
 
                 if test_frame is not None:
-                    self.last_frame = test_frame
-                    self.last_timestamp = time.time()
+                    with self._frame_lock:
+                        self.last_frame = test_frame
+                        self.last_timestamp = time.time()
                     self.last_error = ""
                     print(f"Successfully connected to webcam {camera_index}")
                     return cap
@@ -68,6 +82,42 @@ class CameraService:
             "Hãy kiểm tra xem webcam có đang bị ứng dụng khác (Zoom, Meet, Camera...) chiếm dụng không."
         )
         return None
+
+    def _apply_source_transform(self, frame):
+        """Rotate ESP32-CAM frame according to horizontal glass mount orientation (default 90° clockwise)"""
+        if self.source_type != "esp32" or frame is None:
+            return frame
+        if self.esp32_rotate_deg == 90:
+            return cv2.rotate(frame, cv2.ROTATE_90_CLOCKWISE)
+        if self.esp32_rotate_deg == 180:
+            return cv2.rotate(frame, cv2.ROTATE_180)
+        if self.esp32_rotate_deg == 270:
+            return cv2.rotate(frame, cv2.ROTATE_90_COUNTERCLOCKWISE)
+        return frame
+
+    def _start_reader_thread(self):
+        """Start dedicated background thread to continuously drain camera buffer for lowest latency"""
+        self._stop_event.clear()
+
+        def _reader_loop():
+            while not self._stop_event.is_set() and self.is_running_flag and self.vid_cap is not None:
+                try:
+                    ret, frame = self.vid_cap.read()
+                    if ret and frame is not None:
+                        frame = self._apply_source_transform(frame)
+                        now = time.time()
+                        with self._frame_lock:
+                            self.last_frame = frame
+                            self.last_timestamp = now
+                            self.frame_buffer.append((frame, now))
+                    else:
+                        time.sleep(0.01)
+                except Exception as e:
+                    print(f"Error reading camera frame: {e}")
+                    time.sleep(0.05)
+
+        self._reader_thread = threading.Thread(target=_reader_loop, daemon=True)
+        self._reader_thread.start()
 
     async def start(self) -> bool:
         """Start the camera"""
@@ -85,41 +135,40 @@ class CameraService:
                 print("ESP32 IP not set")
                 return False
 
-            stream_url = f"http://{self.ip_address}:80/stream"
-            print(f"Connecting to ESP32 stream: {stream_url}")
-
-            try:
-                self.vid_cap = await loop.run_in_executor(None, cv2.VideoCapture, stream_url)
-
-                if self.vid_cap.isOpened():
-                    self.vid_cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-                    await asyncio.sleep(0.5)
-
-                    ret, test_frame = await loop.run_in_executor(None, self.vid_cap.read)
-                    if ret and test_frame is not None:
-                        self.is_running_flag = True
-                        self.frame_buffer.clear()
-                        self.last_frame = test_frame
-                        self.last_timestamp = time.time()
-                        self.last_error = ""
-                        print("Successfully connected to ESP32 stream")
-                        asyncio.create_task(self._esp32_frame_reader())
-                        return True
+            # Support both port 80 (repo firmware) and port 81 (legacy firmware)
+            candidate_urls = [
+                f"http://{self.ip_address}:80/stream",
+                f"http://{self.ip_address}:81/stream",
+            ]
+            last_err = ""
+            for stream_url in candidate_urls:
+                print(f"Connecting to ESP32 stream: {stream_url}")
+                try:
+                    cap = await loop.run_in_executor(None, cv2.VideoCapture, stream_url)
+                    if cap.isOpened():
+                        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                        ret, test_frame = await loop.run_in_executor(None, cap.read)
+                        if ret and test_frame is not None:
+                            test_frame = self._apply_source_transform(test_frame)
+                            self.vid_cap = cap
+                            self.is_running_flag = True
+                            with self._frame_lock:
+                                self.frame_buffer.clear()
+                                self.last_frame = test_frame
+                                self.last_timestamp = time.time()
+                            self.last_error = ""
+                            print(f"Successfully connected to ESP32 stream: {stream_url}")
+                            self._start_reader_thread()
+                            return True
+                        last_err = f"Đã kết nối {stream_url} nhưng không đọc được khung hình từ ESP32-CAM."
                     else:
-                        self.last_error = f"Đã kết nối {stream_url} nhưng không đọc được khung hình từ ESP32-CAM."
-                        print("Connected to stream but failed to read frame")
-                        self.vid_cap.release()
-                        self.vid_cap = None
-                else:
-                    self.last_error = f"Không kết nối được luồng ESP32-CAM tại {stream_url}. Hãy kiểm tra WiFi/IP hoặc chuyển về Webcam Laptop."
-                    print("Failed to open ESP32 stream")
-            except Exception as e:
-                self.last_error = f"Lỗi kết nối ESP32-CAM ({stream_url}): {e}"
-                print(f"Error connecting to ESP32: {e}")
-                if self.vid_cap:
-                    self.vid_cap.release()
-                    self.vid_cap = None
+                        last_err = f"Không kết nối được luồng ESP32-CAM tại {stream_url}."
+                    cap.release()
+                except Exception as e:
+                    last_err = f"Lỗi kết nối ESP32-CAM ({stream_url}): {e}"
+                    print(last_err)
 
+            self.last_error = last_err or "Không kết nối được ESP32-CAM (cổng 80/81). Hãy kiểm tra WiFi/IP."
             return False
 
         else:
@@ -129,6 +178,7 @@ class CameraService:
                 self.vid_cap = cap
                 self.is_running_flag = True
                 self._cached_webcam_available = True
+                self._start_reader_thread()
                 return True
             self._cached_webcam_available = False
             return False
@@ -137,66 +187,26 @@ class CameraService:
         """Stop the camera"""
         async with self._read_lock:
             self.is_running_flag = False
+            self._stop_event.set()
+            if self._reader_thread is not None and self._reader_thread.is_alive():
+                await asyncio.get_event_loop().run_in_executor(None, self._reader_thread.join, 1.5)
+            self._reader_thread = None
             if self.vid_cap is not None:
                 self.vid_cap.release()
                 self.vid_cap = None
-            self.last_frame = None
-            self.frame_buffer.clear()
-
-    async def _esp32_frame_reader(self):
-        """Background task to continuously read frames from ESP32 stream"""
-        while self.is_running() and self.source_type == "esp32" and self.vid_cap is not None:
-            try:
-                async with self._read_lock:
-                    if not self.is_running() or self.vid_cap is None:
-                        break
-                    ret, frame = await asyncio.get_event_loop().run_in_executor(
-                        None, self.vid_cap.read
-                    )
-                if ret and frame is not None:
-                    now = time.time()
-                    self.frame_buffer.append((frame, now))
-                    self.last_frame = frame
-                    self.last_timestamp = now
-                await asyncio.sleep(0.01)
-            except Exception as e:
-                print(f"Error reading ESP32 frame: {e}")
-                await asyncio.sleep(0.1)
+            with self._frame_lock:
+                self.last_frame = None
+                self.frame_buffer.clear()
 
     async def get_frame(self) -> Optional[object]:
-        """Get the latest frame from camera"""
+        """Get the latest frame from camera instantly (zero blocking wait)"""
         if not self.is_running():
             return None
 
-        if self.source_type == "esp32":
-            if self.frame_buffer:
-                frame, timestamp = self.frame_buffer[-1]
-                self.last_frame = frame
-                self.last_timestamp = timestamp
-                return frame
-            async with self._read_lock:
-                if self.vid_cap and self.is_running():
-                    ret, frame = await asyncio.get_event_loop().run_in_executor(
-                        None, self.vid_cap.read
-                    )
-                    if ret and frame is not None:
-                        self.last_frame = frame
-                        self.last_timestamp = time.time()
-                        return frame
-            return self.last_frame
-
-        # Webcam mode: serialize read() calls to prevent Windows OpenCV race conditions
-        async with self._read_lock:
-            if not self.is_running() or self.vid_cap is None:
-                return None
-            ret, frame = await asyncio.get_event_loop().run_in_executor(
-                None, self.vid_cap.read
-            )
-            if ret and frame is not None:
-                self.last_frame = frame
-                self.last_timestamp = time.time()
-                return frame
-            return self.last_frame
+        with self._frame_lock:
+            if self.last_frame is not None:
+                return self.last_frame.copy()
+        return None
 
     def is_running(self) -> bool:
         """Check if camera is running"""

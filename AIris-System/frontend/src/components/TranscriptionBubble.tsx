@@ -1,274 +1,257 @@
-import { useEffect, useState } from "react";
-import { Loader2, User, Bot } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Loader2, Mic, Bot } from "lucide-react";
+import type { MicActivityState } from "../services/voiceControl";
+
+export interface TranscriptionPayload {
+  type: "user" | "system" | "refresh";
+  text: string;
+  isInterim?: boolean;
+  timestamp: number;
+}
 
 interface TranscriptionBubbleProps {
   voiceOnlyMode: boolean;
-  transcription: { type: 'user' | 'system' | 'refresh', text: string } | null;
+  transcription: TranscriptionPayload | null;
+  micActivity: MicActivityState;
 }
 
 interface BubbleState {
   text: string;
   isVisible: boolean;
-  isAnimating: boolean;
-  minDisplayTime: number;
-  hideTimer: ReturnType<typeof setTimeout> | null;
-  isRefresh?: boolean;
+  isInterim: boolean;
 }
+
+const EMPTY_BUBBLE: BubbleState = {
+  text: "",
+  isVisible: false,
+  isInterim: false,
+};
 
 export default function TranscriptionBubble({
   voiceOnlyMode,
   transcription,
+  micActivity,
 }: TranscriptionBubbleProps) {
-  const [systemBubble, setSystemBubble] = useState<BubbleState>({
-    text: "",
-    isVisible: false,
-    isAnimating: false,
-    minDisplayTime: 0,
-    hideTimer: null,
-  });
-  const [userBubble, setUserBubble] = useState<BubbleState>({
-    text: "",
-    isVisible: false,
-    isAnimating: false,
-    minDisplayTime: 0,
-    hideTimer: null,
-  });
-  const [refreshBubble, setRefreshBubble] = useState<BubbleState>({
-    text: "",
-    isVisible: false,
-    isAnimating: false,
-    minDisplayTime: 0,
-    hideTimer: null,
-  });
+  const [systemBubble, setSystemBubble] = useState<BubbleState>(EMPTY_BUBBLE);
+  const [userBubble, setUserBubble] = useState<BubbleState>(EMPTY_BUBBLE);
+  const [refreshBubble, setRefreshBubble] = useState<BubbleState>(EMPTY_BUBBLE);
+
+  const systemTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const userTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimer = (ref: React.RefObject<ReturnType<typeof setTimeout> | null>) => {
+    if (ref.current) {
+      clearTimeout(ref.current);
+      ref.current = null;
+    }
+  };
 
   const updateBubble = (
-    type: 'user' | 'system' | 'refresh',
     text: string,
-    setBubble: React.Dispatch<React.SetStateAction<BubbleState>>
+    isInterim: boolean,
+    autoHideMs: number,
+    setBubble: React.Dispatch<React.SetStateAction<BubbleState>>,
+    timerRef: React.RefObject<ReturnType<typeof setTimeout> | null>
   ) => {
-    const now = Date.now();
-    const minDisplayTime = now + 2000; // 2 seconds minimum
-    const isRefresh = type === 'refresh';
+    clearTimer(timerRef);
 
-    // Clear any existing hide timer
-    setBubble((prev) => {
-      if (prev.hideTimer) {
-        clearTimeout(prev.hideTimer);
-      }
-      return {
-        text,
-        isVisible: true,
-        isAnimating: true,
-        minDisplayTime,
-        hideTimer: null,
-        isRefresh,
-      };
+    // Update immediately with zero entry animation delay so live words appear instantaneously
+    setBubble({
+      text,
+      isVisible: true,
+      isInterim,
     });
 
-    // Stop animating after entry animation
-    setTimeout(() => {
-      setBubble((prev) => ({ ...prev, isAnimating: false }));
-    }, 400);
-
-    // Set up auto-hide timer
-    const baseTimeout = type === 'refresh' ? 3000 : 5000;
-    const hideTimer = setTimeout(() => {
-      const checkMinTime = () => {
-        setBubble((prev) => {
-          const timeSinceMinDisplay = Date.now() - prev.minDisplayTime;
-          if (timeSinceMinDisplay >= 0) {
-            // Minimum time has passed, safe to hide
-            // Clear text after fade out animation
-            setTimeout(() => {
-              setBubble((prevState) => ({
-                ...prevState,
-                text: "",
-                isAnimating: false,
-              }));
-            }, 300);
-            return {
-              ...prev,
-              isVisible: false,
-              hideTimer: null,
-            };
-          } else {
-            // Still need to wait, check again in 100ms
-            setTimeout(checkMinTime, 100);
-            return prev;
-          }
-        });
-      };
-      checkMinTime();
-    }, baseTimeout);
-
-    setBubble((prev) => ({ ...prev, hideTimer }));
+    // While user is actively speaking (interim), keep visible and use a longer safety timeout
+    const timeoutMs = isInterim ? 8000 : autoHideMs;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setBubble((prev) => ({ ...prev, isVisible: false, isInterim: false }));
+      setTimeout(() => {
+        setBubble((prev) => (prev.isVisible ? prev : EMPTY_BUBBLE));
+      }, 220);
+    }, timeoutMs);
   };
 
   useEffect(() => {
-    if (!voiceOnlyMode) {
-      setSystemBubble((prev) => {
-        if (prev.hideTimer) clearTimeout(prev.hideTimer);
-        return { text: "", isVisible: false, isAnimating: false, minDisplayTime: 0, hideTimer: null };
-      });
-      setUserBubble((prev) => {
-        if (prev.hideTimer) clearTimeout(prev.hideTimer);
-        return { text: "", isVisible: false, isAnimating: false, minDisplayTime: 0, hideTimer: null };
-      });
-      setRefreshBubble((prev) => {
-        if (prev.hideTimer) clearTimeout(prev.hideTimer);
-        return { text: "", isVisible: false, isAnimating: false, minDisplayTime: 0, hideTimer: null };
-      });
-      return;
-    }
+    if (!transcription) return;
 
-    if (transcription) {
-      if (transcription.type === 'user') {
-        updateBubble('user', transcription.text, setUserBubble);
-      } else if (transcription.type === 'system') {
-        updateBubble('system', transcription.text, setSystemBubble);
-      } else if (transcription.type === 'refresh') {
-        // Refresh gets its own separate green bubble
-        updateBubble('refresh', transcription.text, setRefreshBubble);
-      }
+    const isInterim = Boolean(transcription.isInterim);
+    if (transcription.type === "user") {
+      updateBubble(transcription.text, isInterim, 4000, setUserBubble, userTimerRef);
+    } else if (transcription.type === "system") {
+      updateBubble(transcription.text, false, 4500, setSystemBubble, systemTimerRef);
+    } else if (transcription.type === "refresh") {
+      updateBubble(transcription.text, false, 2500, setRefreshBubble, refreshTimerRef);
     }
-  }, [transcription, voiceOnlyMode]);
+  }, [transcription]);
+
+  // Clear bubbles when neither voice-only mode nor active mic listening is on
+  useEffect(() => {
+    if (!voiceOnlyMode && !micActivity.isListening) {
+      clearTimer(systemTimerRef);
+      clearTimer(userTimerRef);
+      clearTimer(refreshTimerRef);
+      setSystemBubble(EMPTY_BUBBLE);
+      setUserBubble(EMPTY_BUBBLE);
+      setRefreshBubble(EMPTY_BUBBLE);
+    }
+  }, [voiceOnlyMode, micActivity.isListening]);
 
   // Cleanup timers on unmount
   useEffect(() => {
     return () => {
-      setSystemBubble((prev) => {
-        if (prev.hideTimer) clearTimeout(prev.hideTimer);
-        return prev;
-      });
-      setUserBubble((prev) => {
-        if (prev.hideTimer) clearTimeout(prev.hideTimer);
-        return prev;
-      });
-      setRefreshBubble((prev) => {
-        if (prev.hideTimer) clearTimeout(prev.hideTimer);
-        return prev;
-      });
+      clearTimer(systemTimerRef);
+      clearTimer(userTimerRef);
+      clearTimer(refreshTimerRef);
     };
   }, []);
 
-  if (!voiceOnlyMode) {
+  const shouldRender =
+    voiceOnlyMode ||
+    micActivity.isListening ||
+    systemBubble.isVisible ||
+    userBubble.isVisible ||
+    refreshBubble.isVisible;
+
+  if (!shouldRender) {
     return null;
   }
 
-  // Render a single bubble
-  const renderBubble = (
-    state: BubbleState,
-    type: 'user' | 'system'
-  ) => {
-    const config =
-      type === 'user'
-        ? {
-            container: "bg-brand-gold/20 border-brand-gold text-brand-gold",
-            icon: User,
-            label: "You",
-            iconClass: "text-brand-gold",
-            labelClass: "text-brand-gold/80",
-            animation: "animate-fluidInRight",
-            glow: "animate-glowGold",
-            divider: "bg-brand-gold/30",
-          }
-        : {
-            container: "bg-dark-surface border-brand-gold text-dark-text-primary",
-            icon: Bot,
-            label: "AIris",
-            iconClass: "text-brand-gold",
-            labelClass: "text-brand-gold/70",
-            animation: "animate-fluidInLeft",
-            glow: "animate-glowSystem",
-            divider: "bg-brand-gold/20",
-          };
-
-    const Icon = config.icon;
+  // Real-time audio level equalizer bars driven directly by mic RMS / speech detection
+  const renderAudioBars = () => {
+    const level = micActivity.audioLevel;
+    const active = micActivity.isSpeechDetected || userBubble.isInterim || level > 0.08;
+    const heights = [
+      Math.max(25, Math.min(100, Math.round((active ? 0.35 + level * 0.75 : 0.25) * 100))),
+      Math.max(30, Math.min(100, Math.round((active ? 0.55 + level * 0.95 : 0.3) * 100))),
+      Math.max(25, Math.min(100, Math.round((active ? 0.4 + level * 0.85 : 0.25) * 100))),
+    ];
 
     return (
-      <div className="w-[50%] min-w-0 flex-shrink-0">
-        <div
-          className={`h-10 px-4 py-2.5 rounded-xl border-2 ${config.container} flex items-center gap-2.5 overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-            state.isVisible
-              ? "opacity-100 scale-100 translate-y-0"
-              : "opacity-0 scale-95 translate-y-1 pointer-events-none"
-          } ${state.isAnimating ? config.animation : ""} ${state.isVisible ? config.glow : ""}`}
-          style={{ willChange: 'transform, opacity' }}
-        >
-          {/* Icon with label */}
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <Icon className={`w-4 h-4 ${config.iconClass} transition-transform duration-300 ${state.isVisible ? 'scale-100' : 'scale-0'}`} />
-            <span className={`text-[10px] font-semibold uppercase tracking-wider ${config.labelClass} whitespace-nowrap transition-opacity duration-300 ${state.isVisible ? 'opacity-100' : 'opacity-0'}`}>
-              {config.label}
-            </span>
-          </div>
-
-          {/* Divider */}
-          <div className={`h-5 w-px ${config.divider} flex-shrink-0 transition-opacity duration-300 ${state.isVisible ? 'opacity-100' : 'opacity-0'}`} />
-
-          {/* Text content */}
-          <span className={`text-xs font-medium flex-1 min-w-0 truncate transition-all duration-300 ${state.isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2'}`}>
-            {state.text}
-          </span>
-
-          {/* Active indicator for user */}
-          {type === 'user' && state.isVisible && (
-            <div className="w-1.5 h-1.5 bg-brand-gold rounded-full animate-pulse flex-shrink-0" />
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  // Render refresh bubble (separate green bubble)
-  const renderRefreshBubble = (state: BubbleState) => {
-    if (!state.isVisible && !state.text) {
-      return null;
-    }
-
-    return (
-      <div className="flex-1 max-w-2xl mx-6 flex justify-center">
-        <div
-          className={`h-10 px-4 py-2.5 rounded-xl border-2 bg-green-500/20 border-green-500 text-green-400 flex items-center gap-2.5 overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-            state.isVisible
-              ? "opacity-100 scale-100 translate-y-0"
-              : "opacity-0 scale-95 translate-y-1 pointer-events-none"
-          } ${state.isAnimating ? "animate-fluidInLeft" : ""} ${state.isVisible ? "animate-glowGreen" : ""}`}
-          style={{ willChange: 'transform, opacity' }}
-        >
-          {/* Spinner icon with label */}
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <Loader2 className={`w-4 h-4 text-green-400 animate-spin transition-transform duration-300 ${state.isVisible ? 'scale-100' : 'scale-0'}`} />
-            <span className={`text-[10px] font-semibold uppercase tracking-wider text-green-400/80 whitespace-nowrap transition-opacity duration-300 ${state.isVisible ? 'opacity-100' : 'opacity-0'}`}>
-              Refreshing
-            </span>
-          </div>
-
-          {/* Divider */}
-          <div className={`h-5 w-px bg-green-500/30 flex-shrink-0 transition-opacity duration-300 ${state.isVisible ? 'opacity-100' : 'opacity-0'}`} />
-
-          {/* Text content */}
-          <span className={`text-xs font-medium flex-1 min-w-0 truncate transition-all duration-300 ${state.isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2'}`}>
-            {state.text}
-          </span>
-        </div>
+      <div className="flex items-end gap-[2px] h-3.5 flex-shrink-0" aria-hidden="true">
+        {heights.map((pct, idx) => (
+          <span
+            key={idx}
+            className={`w-[3px] rounded-full transition-[height] duration-75 ${
+              active ? "bg-brand-gold" : "bg-brand-gold/45"
+            }`}
+            style={{ height: `${pct}%` }}
+          />
+        ))}
       </div>
     );
   };
 
   // Show refresh bubble if active (takes over the space)
   if (refreshBubble.isVisible || refreshBubble.text) {
-    return renderRefreshBubble(refreshBubble);
+    return (
+      <div className="flex-1 max-w-2xl mx-6 flex justify-center">
+        <div
+          className={`h-10 px-4 py-2 rounded-xl border-2 bg-green-500/20 border-green-500 text-green-400 flex items-center gap-2.5 overflow-hidden transition-opacity duration-200 ${
+            refreshBubble.isVisible ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <Loader2 className="w-4 h-4 text-green-400 animate-spin" />
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-green-400/80 whitespace-nowrap">
+              Refreshing
+            </span>
+          </div>
+          <div className="h-5 w-px bg-green-500/30 flex-shrink-0" />
+          <span className="text-xs font-medium flex-1 min-w-0 truncate">
+            {refreshBubble.text}
+          </span>
+        </div>
+      </div>
+    );
   }
+
+  const hasUserText = userBubble.isVisible && Boolean(userBubble.text);
+  const showUserReadyState = !hasUserText && (voiceOnlyMode || micActivity.isListening);
+  const userBubbleShown = hasUserText || showUserReadyState;
+
+  const userDisplayText = hasUserText
+    ? userBubble.text
+    : micActivity.isSpeaking
+    ? "AIris đang nói..."
+    : micActivity.isSpeechDetected
+    ? "Đang nhận giọng nói..."
+    : "Đang nghe...";
+
+  const userIsLive =
+    userBubble.isInterim || (!hasUserText && micActivity.isSpeechDetected && !micActivity.isSpeaking);
 
   return (
     <div className="flex-1 max-w-2xl mx-6 flex gap-2 min-w-0">
       {/* Left: AIris TTS */}
-      {renderBubble(systemBubble, 'system')}
-      
-      {/* Right: User transcriptions */}
-      {renderBubble(userBubble, 'user')}
+      <div className="w-[50%] min-w-0 flex-shrink-0">
+        <div
+          className={`h-10 px-3.5 py-2 rounded-xl border-2 bg-dark-surface border-brand-gold text-dark-text-primary flex items-center gap-2.5 overflow-hidden transition-opacity duration-200 ${
+            systemBubble.isVisible
+              ? "opacity-100 animate-glowSystem"
+              : "opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <Bot className="w-4 h-4 text-brand-gold" />
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-brand-gold/75 whitespace-nowrap">
+              AIris
+            </span>
+          </div>
+          <div className="h-5 w-px bg-brand-gold/20 flex-shrink-0" />
+          <span className="text-xs font-medium flex-1 min-w-0 truncate">
+            {systemBubble.text}
+          </span>
+        </div>
+      </div>
+
+      {/* Right: Real-Time User Speech & Mic Activity */}
+      <div className="w-[50%] min-w-0 flex-shrink-0">
+        <div
+          className={`h-10 px-3.5 py-2 rounded-xl border-2 flex items-center gap-2.5 overflow-hidden transition-colors duration-150 ${
+            userBubbleShown ? "opacity-100" : "opacity-0 pointer-events-none"
+          } ${
+            userIsLive
+              ? "bg-brand-gold/25 border-brand-gold text-brand-gold animate-glowGold"
+              : hasUserText
+              ? "bg-brand-gold/20 border-brand-gold text-brand-gold"
+              : "bg-brand-gold/10 border-brand-gold/45 text-brand-gold/80"
+          }`}
+        >
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <Mic
+              className={`w-4 h-4 text-brand-gold ${
+                userIsLive ? "animate-pulse" : ""
+              }`}
+            />
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-brand-gold/85 whitespace-nowrap">
+              {userIsLive ? "Live" : "You"}
+            </span>
+          </div>
+
+          <div className="h-5 w-px bg-brand-gold/30 flex-shrink-0" />
+
+          {/* Keep newest spoken words visible when interim speech is long */}
+          <div className="flex-1 min-w-0 overflow-hidden flex justify-end">
+            <span
+              className={`text-xs whitespace-nowrap ${
+                hasUserText
+                  ? userBubble.isInterim
+                    ? "font-medium italic text-brand-gold"
+                    : "font-semibold text-brand-gold"
+                  : "font-normal opacity-75"
+              }`}
+              style={{ marginRight: "auto" }}
+            >
+              {userDisplayText}
+            </span>
+          </div>
+
+          {micActivity.isListening && renderAudioBars()}
+        </div>
+      </div>
     </div>
   );
 }
-

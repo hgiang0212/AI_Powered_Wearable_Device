@@ -8,6 +8,7 @@ import {
   Mic,
   MicOff,
   Trash2,
+  RotateCcw,
 } from "lucide-react";
 import {
   apiClient,
@@ -30,53 +31,16 @@ interface LogEntry {
   instruction: string;
   timestamp: Date;
   stage: string;
-  type: "instruction" | "task_start" | "task_complete" | "feedback";
+  type: "user_query" | "instruction" | "task_start" | "task_complete" | "feedback";
 }
 
-// Helper function to calculate text similarity (Jaccard similarity on words)
-function calculateSimilarity(str1: string, str2: string): number {
-  const words1 = new Set(
-    str1
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((w) => w.length > 2)
-  );
-  const words2 = new Set(
-    str2
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((w) => w.length > 2)
-  );
-
-  if (words1.size === 0 && words2.size === 0) return 1;
-  if (words1.size === 0 || words2.size === 0) return 0;
-
-  const intersection = new Set([...words1].filter((x) => words2.has(x)));
-  const union = new Set([...words1, ...words2]);
-
-  return intersection.size / union.size;
-}
-
-// Helper function to check if instruction is meaningfully different
+// Only skip exact consecutive duplicate instructions so directional updates (trái/phải/lên/xuống) are never dropped
 function isSignificantlyDifferent(
   newInstruction: string,
   recentEntries: LogEntry[]
 ): boolean {
   if (recentEntries.length === 0) return true;
-
-  // Compare against last 5 entries to catch repeated patterns
-  const recentToCheck = recentEntries.slice(0, 5);
-
-  for (const entry of recentToCheck) {
-    // Exact match - definitely a duplicate
-    if (entry.instruction === newInstruction) return false;
-
-    // Check similarity
-    const similarity = calculateSimilarity(entry.instruction, newInstruction);
-    if (similarity > 0.75) return false;
-  }
-
-  return true;
+  return recentEntries[0].instruction !== newInstruction;
 }
 
 // Helper to format relative time
@@ -130,7 +94,11 @@ export default function ActivityGuide({
   const [cameraFacingTowardsUser, setCameraFacingTowardsUser] = useState<boolean>(true);
   const [proximityBeepEnabled, setProximityBeepEnabled] = useState<boolean>(true);
   const [proximityInfo, setProximityInfo] = useState<ProximityInfo | null>(null);
-  const frameIntervalRef = useRef<number | null>(null);
+  const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
+  const [liveFps, setLiveFps] = useState<number>(0);
+  const frameLoopActiveRef = useRef<boolean>(false);
+  const frameTimeoutRef = useRef<number | null>(null);
+  const fpsTimestampsRef = useRef<number[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastInstructionRef = useRef<string>("");
   const prevStageRef = useRef<string>("IDLE");
@@ -144,6 +112,8 @@ export default function ActivityGuide({
   const noButtonRef = useRef<HTMLButtonElement>(null);
   const voiceControlRef = useRef(getVoiceControlService());
   const isInDictationModeRef = useRef(false);
+  const dictationSilenceTimerRef = useRef<number | null>(null);
+  const latestInterimTextRef = useRef<string>("");
   const [isDictating, setIsDictating] = useState(false);
   const lastSpokenInstructionRef = useRef<string>("");
 
@@ -215,10 +185,9 @@ export default function ActivityGuide({
     setGuidanceLog([]);
   }, []);
 
-  // Auto-read instructions when they change (voice-only mode ONLY)
+  // Auto-read instructions & confirmation questions cleanly WITHOUT overlapping previous speech
   useEffect(() => {
-    if (!voiceOnlyMode) {
-      // Voice-only mode is OFF - don't speak
+    if (!voiceOnlyMode && !autoSpeak) {
       return;
     }
 
@@ -228,23 +197,57 @@ export default function ActivityGuide({
       currentInstruction !== "Hãy bật camera và nhập đồ vật cần tìm."
     ) {
       lastSpokenInstructionRef.current = currentInstruction;
-      // Interrupt previous audio and speak new instruction
-      voiceControlRef.current.speakText(currentInstruction, true);
+      const isUrgent = stage === "AWAITING_FEEDBACK" || stage === "DONE";
+      voiceControlRef.current.speakText(currentInstruction, isUrgent);
     }
-  }, [currentInstruction, voiceOnlyMode]);
+  }, [currentInstruction, stage, voiceOnlyMode, autoSpeak]);
 
-  // Auto-read confirmation question when awaiting feedback (voice-only mode ONLY)
+  // Auto-listen for spoken "Có" / "Không" confirmation in normal mode too (hands-free with Bluetooth E13)
   useEffect(() => {
-    if (!voiceOnlyMode) {
-      // Voice-only mode is OFF - don't speak
+    if (!awaitingFeedback || voiceOnlyMode || !cameraOn) {
       return;
     }
 
-    if (awaitingFeedback && currentInstruction) {
-      // Read the confirmation question
-      voiceControlRef.current.speakText(currentInstruction, true);
-    }
-  }, [awaitingFeedback, voiceOnlyMode, currentInstruction]);
+    const voiceControl = voiceControlRef.current;
+    let cancelled = false;
+
+    const cancelWait = voiceControl.waitForSpeechEnd(() => {
+      if (cancelled || !awaitingFeedbackRef.current || isInDictationModeRef.current) {
+        return;
+      }
+
+      isInDictationModeRef.current = true;
+      setIsDictating(true);
+
+      // Continuous dictation stays hot with zero restart gaps until a clear Yes/No is detected
+      voiceControl.startDictation((dictatedText) => {
+        if (cancelled || !awaitingFeedbackRef.current) return;
+        const spoken = dictatedText.trim();
+        if (!spoken) return;
+
+        const lower = spoken.toLowerCase();
+        const isYes = /(?:^|\s)(đúng rồi|đúng|có ạ|có|phải|vâng|dạ|ừ|rồi|chạm rồi|cầm được rồi|lấy được rồi|được rồi|xong rồi|ok|yes)(?:\s|$)/.test(lower);
+        const isNo = /(?:^|\s)(không phải|chưa đúng|chưa chạm|sai rồi|nhầm|không|chưa|sai|no)(?:\s|$)/.test(lower);
+
+        if (isYes || isNo) {
+          voiceControl.stopDictation();
+          isInDictationModeRef.current = false;
+          setIsDictating(false);
+          handleFeedback(isYes, spoken);
+        }
+      }, false, false);
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      cancelWait();
+      if (isInDictationModeRef.current) {
+        voiceControl.stopDictation();
+        isInDictationModeRef.current = false;
+        setIsDictating(false);
+      }
+    };
+  }, [awaitingFeedback, voiceOnlyMode, cameraOn]);
 
   // Voice control setup for Activity Guide (only depends on voiceOnlyMode so dictation is NEVER killed when taskInput updates)
   useEffect(() => {
@@ -309,29 +312,20 @@ export default function ActivityGuide({
               setIsDictating(true);
               setTaskInput("");
               voiceControl.markUserInteracted();
-              voiceControl.speakText("Được rồi, bạn muốn tìm đồ vật gì?", false);
-              voiceControl.startDictation((dictatedText) => {
-                console.log(
-                  `[ActivityGuide] Dictation text received: "${dictatedText}"`
-                );
-                setTaskInput((prev) => {
+              voiceControl.speakText("Bạn muốn tìm gì?", true);
+              voiceControl.startDictation(
+                (dictatedText, isFinal) => {
                   const newText = dictatedText.trim();
-                  if (newText) {
-                    if (
-                      !prev ||
-                      (!newText.toLowerCase().includes(prev.toLowerCase()) &&
-                        !prev.toLowerCase().includes(newText.toLowerCase()))
-                    ) {
-                      return prev ? prev + " " + newText : newText;
-                    }
-                    if (newText.toLowerCase().includes(prev.toLowerCase())) {
-                      return newText;
-                    }
-                    return prev;
+                  if (!newText) return;
+                  if (!isFinal) {
+                    setTaskInput(newText);
+                    return;
                   }
-                  return prev;
-                });
-              });
+                  setTaskInput(newText);
+                },
+                false,
+                false
+              );
             }
             break;
 
@@ -411,9 +405,10 @@ export default function ActivityGuide({
     } else {
       stopFrameProcessing();
       setFrameUrl(null);
+      setLiveFps(0);
     }
     return () => stopFrameProcessing();
-  }, [cameraOn, stage]);
+  }, [cameraOn]);
 
   // Update camera orientation when toggle changes
   useEffect(() => {
@@ -425,36 +420,38 @@ export default function ActivityGuide({
   }, [cameraFacingTowardsUser, cameraOn]);
 
   const startFrameProcessing = () => {
-    if (frameIntervalRef.current) return;
+    if (frameLoopActiveRef.current) return;
+    frameLoopActiveRef.current = true;
 
     let consecutiveErrors = 0;
-    let lastFrameTime = 0;
-    const FRAME_INTERVAL_MS = 100; // 10 FPS - smooth video feed
+    const TARGET_FRAME_MS = 40; // Up to 25 FPS with zero overlapping HTTP requests
     const MAX_CONSECUTIVE_ERRORS = 5;
 
+    const scheduleNext = (delayMs: number) => {
+      if (!frameLoopActiveRef.current) return;
+      frameTimeoutRef.current = window.setTimeout(processFrame, Math.max(0, delayMs));
+    };
+
     const processFrame = async () => {
-      // Stop if camera is off
-      if (!cameraOn) {
-        if (frameIntervalRef.current) {
-          clearInterval(frameIntervalRef.current);
-          frameIntervalRef.current = null;
-        }
+      if (!frameLoopActiveRef.current || !cameraOnRef.current) {
+        stopFrameProcessing();
         return;
       }
 
-      const now = Date.now();
-      // Throttle to prevent overwhelming the backend
-      if (now - lastFrameTime < FRAME_INTERVAL_MS) {
-        return;
-      }
-      lastFrameTime = now;
+      const startMs = performance.now();
 
       try {
-        // Always use process-frame endpoint to get annotated frames with YOLO boxes and hand tracking
         const result = await apiClient.processActivityFrame();
+        if (!frameLoopActiveRef.current) return;
 
-        // Reset error counter on success
         consecutiveErrors = 0;
+
+        const nowPerf = performance.now();
+        fpsTimestampsRef.current.push(nowPerf);
+        while (fpsTimestampsRef.current.length > 0 && nowPerf - fpsTimestampsRef.current[0] > 1000) {
+          fpsTimestampsRef.current.shift();
+        }
+        setLiveFps(fpsTimestampsRef.current.length);
 
         setFrameUrl(`data:image/jpeg;base64,${result.frame}`);
         setCurrentInstruction(result.instruction);
@@ -477,22 +474,25 @@ export default function ActivityGuide({
         }
         prevStageRef.current = result.stage;
 
-        // Only add to log if instruction is meaningfully different from the last one
         if (
           result.instruction &&
-          result.instruction !== lastInstructionRef.current
+          result.instruction !== lastInstructionRef.current &&
+          result.instruction !== "Hãy bật camera và nhập đồ vật cần tìm."
         ) {
           lastInstructionRef.current = result.instruction;
-          addLogEntry(result.instruction, result.stage, "instruction");
+          addLogEntry(`🤖 AIris: ${result.instruction}`, result.stage, "instruction");
         }
 
         if (result.stage === "AWAITING_FEEDBACK") {
           setAwaitingFeedback(true);
         }
+
+        const elapsed = performance.now() - startMs;
+        scheduleNext(TARGET_FRAME_MS - elapsed);
       } catch (error: any) {
+        if (!frameLoopActiveRef.current) return;
         consecutiveErrors++;
 
-        // Check for specific error types (Axios errors have error.code, error.response, etc.)
         const errorCode = error?.code || error?.response?.status || "";
         const errorMessage = error?.message || String(error) || "";
         const isResourceError =
@@ -505,65 +505,29 @@ export default function ActivityGuide({
           errorMessage.includes("Network Error") ||
           (error?.response?.status >= 500 && error?.response?.status < 600);
 
-        if (isResourceError) {
-          // Backend is overwhelmed or crashed - back off
-          console.warn(
-            `[ActivityGuide] Backend resource error (${consecutiveErrors}/${MAX_CONSECUTIVE_ERRORS}):`,
-            {
-              code: errorCode,
-              message: errorMessage,
-              status: error?.response?.status,
-            }
-          );
-
-          if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-            // Too many errors - stop processing and wait
-            console.error(
-              "[ActivityGuide] Too many consecutive errors, stopping frame processing"
-            );
-            if (frameIntervalRef.current) {
-              clearInterval(frameIntervalRef.current);
-              frameIntervalRef.current = null;
-            }
-            // Restart after delay
-            setTimeout(() => {
-              if (cameraOn && frameIntervalRef.current === null) {
-                console.log(
-                  "[ActivityGuide] Retrying frame processing after backoff"
-                );
-                consecutiveErrors = 0;
-                startFrameProcessing();
-              }
-            }, 5000); // Wait 5 seconds before retrying
-            return;
-          }
+        if (isResourceError && consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+          console.error("[ActivityGuide] Too many consecutive errors, backing off 3s");
+          consecutiveErrors = 0;
+          scheduleNext(3000);
         } else {
-          // Other errors - log but continue (reset counter after a few non-resource errors)
-          if (consecutiveErrors > 3) {
-            console.error("Error processing frame:", {
-              error,
-              code: errorCode,
-              message: errorMessage,
-              status: error?.response?.status,
-            });
-            consecutiveErrors = 0; // Reset after logging to prevent false positives
-          }
+          scheduleNext(200);
         }
       }
     };
 
     processFrame();
-    frameIntervalRef.current = window.setInterval(processFrame, 100); // Update every 100ms for smooth video (~10 FPS)
   };
 
   const stopFrameProcessing = () => {
-    if (frameIntervalRef.current) {
-      clearInterval(frameIntervalRef.current);
-      frameIntervalRef.current = null;
+    frameLoopActiveRef.current = false;
+    if (frameTimeoutRef.current) {
+      clearTimeout(frameTimeoutRef.current);
+      frameTimeoutRef.current = null;
     }
+    fpsTimestampsRef.current = [];
   };
 
-  const handleStartTask = async (overrideGoal?: string) => {
+  const handleStartTask = async (overrideGoal?: string, fromVoice: boolean = false) => {
     const goalText = (
       typeof overrideGoal === "string" ? overrideGoal : taskInput
     ).trim();
@@ -575,16 +539,24 @@ export default function ActivityGuide({
           "Vui lòng bật camera và nói tên đồ vật cần tìm.",
           true
         );
-      } else {
+      } else if (!fromVoice) {
         alert("Vui lòng bật camera và nhập tên đồ vật cần tìm.");
       }
       return;
     }
 
+    voiceControlRef.current.markUserInteracted();
     setIsProcessing(true);
     setAwaitingFeedback(false);
     proximityAudioRef.current.unlock();
     proximityAudioRef.current.reset();
+
+    addLogEntry(
+      `${fromVoice || voiceOnlyMode ? "🎤" : "⌨️"} Bạn hỏi: "${goalText}"`,
+      "FINDING_OBJECT",
+      "user_query"
+    );
+
     try {
       const request: TaskRequest = { goal: goalText };
       const response = await apiClient.startTask(request);
@@ -593,32 +565,29 @@ export default function ActivityGuide({
         setCurrentInstruction(response.message);
         setStage(response.stage);
         setCurrentTaskTarget(response.primary_target || goalText);
-        lastInstructionRef.current = ""; // Reset to allow first instruction
+        lastInstructionRef.current = response.message;
 
-        // Add task start entry to log (don't clear history)
         addLogEntry(
-          `🎯 New Task: "${goalText}" → Target: ${
-            response.primary_target || "unknown"
-          }`,
+          `🎯 Mục tiêu: ${response.primary_target || goalText} — ${response.message}`,
           response.stage,
           "task_start"
         );
 
         setTaskInput("");
       } else {
+        addLogEntry(`⚠️ AIris: ${response.message}`, "IDLE", "feedback");
         if (voiceOnlyMode) {
-          voiceControlRef.current.markUserInteracted();
           voiceControlRef.current.speakText(response.message, true);
-        } else {
+        } else if (!fromVoice) {
           alert("Không thể bắt đầu tìm: " + response.message);
         }
       }
     } catch (error) {
       console.error("Error starting task:", error);
+      addLogEntry("⚠️ Lỗi khi bắt đầu tìm đồ. Vui lòng thử lại.", "IDLE", "feedback");
       if (voiceOnlyMode) {
-        voiceControlRef.current.markUserInteracted();
         voiceControlRef.current.speakText("Lỗi khi bắt đầu tìm đồ, vui lòng thử lại.", true);
-      } else {
+      } else if (!fromVoice) {
         alert("Failed to start task. Please try again.");
       }
     } finally {
@@ -626,30 +595,50 @@ export default function ActivityGuide({
     }
   };
 
+  const handleResetTask = async () => {
+    try {
+      await apiClient.resetActivityGuide();
+      setStage("IDLE");
+      setAwaitingFeedback(false);
+      setCurrentTaskTarget("");
+      setCurrentInstruction("Hãy bật camera và nhập đồ vật cần tìm.");
+      lastInstructionRef.current = "";
+      lastSpokenInstructionRef.current = "";
+      addLogEntry("🔄 Đã dừng nhiệm vụ hiện tại.", "IDLE", "feedback");
+    } catch (error) {
+      console.error("Error resetting task:", error);
+    }
+  };
+
   handleStartTaskRef.current = handleStartTask;
 
-  const handleFeedback = async (confirmed: boolean) => {
+  const handleFeedback = async (confirmed: boolean, spokenTranscript?: string) => {
+    voiceControlRef.current.markUserInteracted();
     try {
       const response = await apiClient.submitFeedback({ confirmed });
       setAwaitingFeedback(false);
       setStage(response.next_stage);
       setCurrentInstruction(response.message);
-      lastInstructionRef.current = ""; // Reset to allow next instruction
+      lastInstructionRef.current = response.message;
+
+      const replyPrefix = spokenTranscript
+        ? `🎤 Bạn nói "${spokenTranscript}"`
+        : confirmed
+        ? "Bạn chọn: Có"
+        : "Bạn chọn: Không";
 
       if (confirmed && response.next_stage === "DONE") {
-        // Task completed
         addLogEntry(
-          `✅ Task Completed: Found ${currentTaskTarget}!`,
+          `✅ ${replyPrefix} — Hoàn thành tìm ${currentTaskTarget}!`,
           "DONE",
           "task_complete"
         );
       } else if (!confirmed) {
-        // User said no - add feedback entry
         const attemptInfo = response.failed_attempts
-          ? ` (Attempt #${response.failed_attempts})`
+          ? ` (Lần ${response.failed_attempts})`
           : "";
         addLogEntry(
-          `❌ Not correct${attemptInfo} - Rescanning...`,
+          `❌ ${replyPrefix}${attemptInfo} — Đang quét lại...`,
           response.next_stage,
           "feedback"
         );
@@ -712,12 +701,17 @@ export default function ActivityGuide({
         </div>
         <div className="flex-1 bg-black rounded-3xl overflow-hidden relative border-2 border-dark-border shadow-2xl shadow-black/50 min-h-0 h-full">
           {cameraOn && frameUrl ? (
-            <img
-              src={frameUrl}
-              alt="Camera feed"
-              className="w-full h-full object-contain"
-              style={{ display: "block", maxWidth: "100%", maxHeight: "100%" }}
-            />
+            <>
+              <img
+                src={frameUrl}
+                alt="Camera feed"
+                className="w-full h-full object-contain"
+                style={{ display: "block", maxWidth: "100%", maxHeight: "100%" }}
+              />
+              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-black/70 border border-white/15 text-xs font-mono text-green-400">
+                {liveFps} FPS
+              </div>
+            </>
           ) : (
             <div className="w-full h-full flex items-center justify-center text-dark-text-secondary bg-dark-surface">
               <div className="text-center">
@@ -758,21 +752,68 @@ export default function ActivityGuide({
                 <button
                   ref={micButtonRef}
                   onClick={() => {
-                    // In non-voice-only mode, use voiceControl for dictation
                     const voiceControl = voiceControlRef.current;
+                    voiceControl.markUserInteracted();
+
+                    const commitSpokenText = (raw: string) => {
+                      const spoken = raw.trim();
+                      if (!spoken) return;
+                      if (dictationSilenceTimerRef.current) {
+                        clearTimeout(dictationSilenceTimerRef.current);
+                        dictationSilenceTimerRef.current = null;
+                      }
+                      latestInterimTextRef.current = "";
+                      voiceControl.stopDictation();
+                      isInDictationModeRef.current = false;
+                      setIsDictating(false);
+
+                      if (awaitingFeedback) {
+                        const lower = spoken.toLowerCase();
+                        if (/\b(đúng|có|phải|được|ok|yes)\b/.test(lower)) {
+                          handleFeedback(true);
+                          return;
+                        }
+                        if (/\b(không|chưa|sai|no)\b/.test(lower)) {
+                          handleFeedback(false);
+                          return;
+                        }
+                      }
+
+                      setTaskInput(spoken);
+                      handleStartTask(spoken, true);
+                    };
+
                     if (!isInDictationModeRef.current) {
                       isInDictationModeRef.current = true;
+                      latestInterimTextRef.current = "";
                       setIsDictating(true);
-                      voiceControl.startDictation((dictatedText) => {
-                        setTaskInput((prev) => {
-                          const newText = dictatedText.trim();
-                          if (prev && !prev.endsWith(newText)) {
-                            return prev + " " + newText;
-                          }
-                          return newText;
-                        });
-                      });
+                      voiceControl.startDictation((dictatedText, isFinal) => {
+                        const spoken = dictatedText.trim();
+                        if (!spoken) return;
+
+                        setTaskInput(spoken);
+                        latestInterimTextRef.current = spoken;
+
+                        if (dictationSilenceTimerRef.current) {
+                          clearTimeout(dictationSilenceTimerRef.current);
+                          dictationSilenceTimerRef.current = null;
+                        }
+
+                        if (isFinal) {
+                          commitSpokenText(spoken);
+                        } else {
+                          dictationSilenceTimerRef.current = window.setTimeout(() => {
+                            if (isInDictationModeRef.current && latestInterimTextRef.current) {
+                              commitSpokenText(latestInterimTextRef.current);
+                            }
+                          }, 550);
+                        }
+                      }, true);
                     } else {
+                      if (dictationSilenceTimerRef.current) {
+                        clearTimeout(dictationSilenceTimerRef.current);
+                        dictationSilenceTimerRef.current = null;
+                      }
                       voiceControl.stopDictation();
                       isInDictationModeRef.current = false;
                       setIsDictating(false);
@@ -781,7 +822,7 @@ export default function ActivityGuide({
                   disabled={
                     !cameraOn ||
                     isProcessing ||
-                    (stage !== "IDLE" && stage !== "DONE")
+                    (!awaitingFeedback && stage !== "IDLE" && stage !== "DONE")
                   }
                   className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg transition-all ${
                     isDictating
@@ -790,8 +831,8 @@ export default function ActivityGuide({
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                   title={
                     isDictating
-                      ? "Stop listening"
-                      : "Start voice input"
+                      ? "Dừng nghe"
+                      : "Nói yêu cầu tìm đồ bằng tiếng Việt"
                   }
                 >
                   {isDictating ? (
@@ -826,6 +867,15 @@ export default function ActivityGuide({
                 "Start"
               )}
             </button>
+            {stage !== "IDLE" && stage !== "DONE" && (
+              <button
+                onClick={handleResetTask}
+                className="px-3 py-2 bg-dark-bg border border-dark-border text-dark-text-secondary hover:text-red-400 hover:border-red-400 rounded-xl transition-all"
+                title="Dừng / Tìm vật khác"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            )}
           </div>
           {!voiceOnlyMode && (
             <p className="text-xs text-dark-text-secondary mt-2">
@@ -857,12 +907,34 @@ export default function ActivityGuide({
             <h2 className="text-base font-semibold font-heading text-dark-text-primary">
               Current Instruction
             </h2>
-            <button
-              onClick={handlePlayAudio}
-              className="p-1.5 border border-dark-border text-dark-text-secondary rounded-lg hover:border-brand-gold hover:text-brand-gold transition-all"
-            >
-              <Volume2 className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  voiceControlRef.current.markUserInteracted();
+                  setAutoSpeak((v) => !v);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition-all ${
+                  autoSpeak || voiceOnlyMode
+                    ? "border-brand-gold/60 bg-brand-gold/15 text-brand-gold"
+                    : "border-dark-border text-dark-text-secondary hover:text-dark-text-primary"
+                }`}
+                title="Tự động đọc chỉ dẫn bằng giọng nói"
+              >
+                {autoSpeak || voiceOnlyMode ? (
+                  <Volume2 className="w-3.5 h-3.5" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5" />
+                )}
+                <span>{autoSpeak || voiceOnlyMode ? "Tự đọc: BẬT" : "Tự đọc: TẮT"}</span>
+              </button>
+              <button
+                onClick={handlePlayAudio}
+                className="p-1.5 border border-dark-border text-dark-text-secondary rounded-lg hover:border-brand-gold hover:text-brand-gold transition-all"
+                title="Đọc lại chỉ dẫn hiện tại"
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
+            </div>
           </div>
           <div className="bg-dark-bg rounded-lg p-3">
             <p className="text-dark-text-primary leading-snug text-sm">
@@ -901,23 +973,31 @@ export default function ActivityGuide({
 
           {/* Feedback Buttons */}
           {awaitingFeedback && (
-            <div className="mt-4 flex gap-3">
-              <button
-                ref={yesButtonRef}
-                onClick={() => handleFeedback(true)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 transition-all"
-              >
-                <CheckCircle className="w-5 h-5" />
-                Yes
-              </button>
-              <button
-                ref={noButtonRef}
-                onClick={() => handleFeedback(false)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700 transition-all"
-              >
-                <XCircle className="w-5 h-5" />
-                No
-              </button>
+            <div className="mt-4 space-y-2">
+              <p className="text-xs text-brand-gold flex items-center gap-1.5">
+                <Mic className="w-3.5 h-3.5 animate-pulse" />
+                <span>
+                  Đang tự động nghe xác nhận (Kính E13 / Mic) — Hãy nói "Có" hoặc "Không"
+                </span>
+              </p>
+              <div className="flex gap-3">
+                <button
+                  ref={yesButtonRef}
+                  onClick={() => handleFeedback(true)}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 transition-all"
+                >
+                  <CheckCircle className="w-5 h-5" />
+                  Yes (Có)
+                </button>
+                <button
+                  ref={noButtonRef}
+                  onClick={() => handleFeedback(false)}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700 transition-all"
+                >
+                  <XCircle className="w-5 h-5" />
+                  No (Không)
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -948,19 +1028,23 @@ export default function ActivityGuide({
                 <div
                   key={entry.id}
                   className={`text-xs rounded px-2.5 py-1.5 flex items-start gap-2 ${
-                    entry.type === "task_start"
+                    entry.type === "user_query"
+                      ? "bg-purple-900/35 border-l-2 border-purple-400"
+                      : entry.type === "task_start"
                       ? "bg-blue-900/30 border-l-2 border-blue-500"
                       : entry.type === "task_complete"
                       ? "bg-green-900/30 border-l-2 border-green-500"
                       : entry.type === "feedback"
                       ? "bg-orange-900/30 border-l-2 border-orange-500"
-                      : "bg-dark-bg/50"
+                      : "bg-dark-bg/50 border-l-2 border-brand-gold/40"
                   }`}
                 >
                   {/* Instruction text - takes most space */}
                   <p
                     className={`flex-1 leading-snug ${
-                      entry.type === "task_start"
+                      entry.type === "user_query"
+                        ? "text-purple-200 font-medium"
+                        : entry.type === "task_start"
                         ? "text-blue-200"
                         : entry.type === "task_complete"
                         ? "text-green-200"
